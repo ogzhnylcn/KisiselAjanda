@@ -1,0 +1,69 @@
+<UserControl x:Class="KisiselAjanda.Views.TrashView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{StaticResource BgContentBrush}"
+             FontFamily="{StaticResource UiFont}">
+    <Grid Margin="26,22,26,24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,16">
+            <Button DockPanel.Dock="Right" Content="Çöp Kutusunu Boşalt" Style="{StaticResource DangerButtonStyle}"
+                    Command="{Binding EmptyTrashCommand}" VerticalAlignment="Center" />
+            <StackPanel>
+                <TextBlock Text="Çöp Kutusu" FontSize="24" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+                <TextBlock Text="Silinen notlar, kategoriler ve ödemeler 30 gün boyunca burada saklanır ve tek tıkla geri yüklenebilir."
+                           Foreground="{StaticResource TextMutedBrush}" FontSize="12.5" Margin="0,4,0,0" />
+            </StackPanel>
+        </DockPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel MaxWidth="980">
+                <ItemsControl ItemsSource="{Binding Entries}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderCardBrush}"
+                                    BorderThickness="1" CornerRadius="8" Padding="14,11" Margin="0,0,0,8">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Path Grid.Column="0" Data="{Binding IconKey, Converter={StaticResource IconKeyToGeometry}}"
+                                          Stroke="{Binding ColorHex, Converter={StaticResource HexToBrush}}"
+                                          StrokeThickness="1.8" Width="18" Height="18" Stretch="Uniform" Margin="0,0,12,0" VerticalAlignment="Center" />
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="14" FontWeight="SemiBold" />
+                                        <TextBlock Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" Margin="0,2,0,0">
+                                            <Run Text="{Binding EntityTypeDisplay, Mode=OneWay}" />
+                                            <Run Text=" • Silinme: " /><Run Text="{Binding DeletedAt, StringFormat=dd.MM.yyyy HH:mm}" />
+                                            <Run Text=" • " /><Run Text="{Binding DaysRemaining, Mode=OneWay}" /><Run Text=" gün kaldı" />
+                                        </TextBlock>
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="Geri Yükle" Style="{StaticResource SuccessButtonStyle}" Margin="0,0,8,0"
+                                                Command="{Binding DataContext.RestoreCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" />
+                                        <Button Content="Kalıcı Sil" Style="{StaticResource DangerButtonStyle}"
+                                                Command="{Binding DataContext.PermanentDeleteCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Text="Çöp kutusu şu an boş."
+                           Visibility="{Binding Entries.Count, Converter={StaticResource IntGtZeroToVis}, ConverterParameter=Invert}"
+                           Foreground="{StaticResource TextMutedBrush}" FontSize="14" HorizontalAlignment="Center" Margin="0,48,0,0" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

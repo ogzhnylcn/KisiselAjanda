@@ -1,0 +1,150 @@
+<UserControl x:Class="KisiselAjanda.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{StaticResource BgContentBrush}"
+             FontFamily="{StaticResource UiFont}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="26,22,26,32" MaxWidth="920">
+            <TextBlock Text="Ayarlar" FontSize="24" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+            <TextBlock Text="Sistem tepsisi, başlangıç, yerel yedekleme ve Google Drive senkronizasyon tercihleri."
+                       Foreground="{StaticResource TextMutedBrush}" FontSize="12.5" Margin="0,4,0,18" />
+
+            <!-- System & Notifications -->
+            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Sistem Entegrasyonu ve Bildirimler" FontSize="15.5" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,12" />
+
+                    <CheckBox Content="Pencereyi kapatınca (X) sistem tepsisine küçült (arka planda çalışmaya devam et)"
+                              IsChecked="{Binding MinimizeToTrayOnClose, Mode=TwoWay}" Margin="0,0,0,10" />
+
+                    <CheckBox Content="Windows açılışında otomatik başlat"
+                              IsChecked="{Binding StartWithWindows, Mode=TwoWay}" Margin="0,0,0,10" />
+
+                    <CheckBox Content="Windows ile açıldığında sistem tepsisinde sessiz başlat"
+                              IsChecked="{Binding StartMinimizedToTray, Mode=TwoWay}" Margin="0,0,0,10" />
+
+                    <CheckBox Content="Ödeme ve proje bakım kontrolü için Windows bildirimleri gönder"
+                              IsChecked="{Binding EnableNotifications, Mode=TwoWay}" Margin="0,0,0,14" />
+
+                    <Button Content="Test Bildirimi Gönder" Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Left"
+                            Command="{Binding TestNotificationCommand}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Local SQLite & Auto Backup -->
+            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
+                <StackPanel>
+                    <TextBlock Text="Yerel Depolama ve Otomatik Yedekleme" FontSize="15.5" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,10" />
+
+                    <TextBlock Foreground="{StaticResource TextMutedBrush}" FontSize="12" Margin="0,0,0,10" TextWrapping="Wrap">
+                        <Run Text="Veri Klasörü: " /><Run Text="{Binding DataDirectoryText, Mode=OneWay}" Foreground="{StaticResource TextSecondaryBrush}" />
+                    </TextBlock>
+
+                    <CheckBox Content="Her gün otomatik yerel SQLite yedeği al (son 7 gün saklanır)"
+                              IsChecked="{Binding AutoLocalBackupEnabled, Mode=TwoWay}" Margin="0,0,0,12" />
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                        <Button Content="Şimdi Yedek Al" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0"
+                                Command="{Binding BackupNowCommand}" />
+                        <Button Content="Veri Klasörünü Aç" Style="{StaticResource SecondaryButtonStyle}"
+                                Command="{Binding OpenDataFolderCommand}" />
+                    </StackPanel>
+
+                    <ItemsControl ItemsSource="{Binding Backups}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,0,0,4">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding FormattedSize}" Foreground="{StaticResource TextSubtleBrush}" FontSize="11.5" />
+                                    <TextBlock Foreground="{StaticResource TextSecondaryBrush}" FontSize="12">
+                                        <Run Text="{Binding FileName, Mode=OneWay}" />
+                                        <Run Text=" • " Foreground="{StaticResource TextSubtleBrush}" />
+                                        <Run Text="{Binding CreatedAt, StringFormat=dd.MM.yyyy HH:mm}" Foreground="{StaticResource TextMutedBrush}" />
+                                    </TextBlock>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- Google Drive Sync (Clean One-Click Sign-In) -->
+            <Border Style="{StaticResource CardBorderStyle}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <Border DockPanel.Dock="Right" CornerRadius="10" Padding="9,3" VerticalAlignment="Center"
+                                Background="{StaticResource AccentGreenSoftBrush}" BorderBrush="#1E4D36" BorderThickness="1"
+                                Visibility="{Binding IsDriveConnected, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="✓ Bağlı" Foreground="{StaticResource AccentGreenBrush}" FontSize="11.5" FontWeight="SemiBold" />
+                        </Border>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Data="{Binding Source='cloud', Converter={StaticResource IconKeyToGeometry}}"
+                                  Stroke="{StaticResource AccentAmberBrush}" StrokeThickness="1.9" Width="18" Height="18" Stretch="Uniform" Margin="0,0,9,0" />
+                            <TextBlock Text="Google Drive Sürekli Yedekleme" FontSize="15.5" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <TextBlock Text="{Binding DriveAccountText}" Foreground="{StaticResource AccentAmberBrush}" FontSize="12.5" FontWeight="SemiBold" Margin="0,4,0,0" />
+                    <TextBlock Text="{Binding LastSyncText}" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" Margin="0,2,0,10" />
+                    <TextBlock Text="Veritabanın, uygulama ayarların ve eklediğin tüm görseller (Media/) internet bağlantısı olduğu sürece arka planda otomatik olarak Google Drive'daki gizli uygulama alanında yedeklenir."
+                               Foreground="{StaticResource TextSubtleBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,14" />
+
+                    <!-- Disconnected state: Single One-Click Connect button -->
+                    <StackPanel Orientation="Horizontal" Visibility="{Binding IsDriveConnected, Converter={StaticResource InvBoolToVis}}">
+                        <Button Style="{StaticResource PrimaryButtonStyle}" Padding="16,9" FontSize="13"
+                                Command="{Binding ConnectDriveCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Data="{Binding Source='cloud', Converter={StaticResource IconKeyToGeometry}}"
+                                      Stroke="#111620" StrokeThickness="2" Width="15" Height="15" Stretch="Uniform" Margin="0,0,8,0" />
+                                <TextBlock Text="Google Hesabı ile Bağlan" FontWeight="Bold" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <!-- Connected state: Sync, Restore, Disconnect -->
+                    <StackPanel Orientation="Horizontal" Visibility="{Binding IsDriveConnected, Converter={StaticResource BoolToVis}}">
+                        <Button Content="Şimdi Senkronize Et" Style="{StaticResource SuccessButtonStyle}" Margin="0,0,8,0" Padding="12,7"
+                                Command="{Binding SyncDriveNowCommand}" />
+                        <Button Content="Buluttan Geri Yükle" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" Padding="12,7"
+                                Command="{Binding RestoreFromDriveCommand}" />
+                        <Button Content="Bağlantıyı Kes" Style="{StaticResource DangerButtonStyle}" Padding="12,7"
+                                Command="{Binding DisconnectDriveCommand}" />
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding SyncMessage}" Foreground="{StaticResource AccentGreenBrush}" FontSize="12.5"
+                               Visibility="{Binding SyncMessage, Converter={StaticResource StrNotEmptyToVis}}" Margin="0,12,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <!-- App Version & GitHub Auto-Update Card -->
+            <Border Style="{StaticResource CardBorderStyle}" Margin="0,16,0,0">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding CurrentVersionText}" Foreground="{StaticResource AccentAmberBrush}"
+                                   FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center" />
+                        <TextBlock Text="Uygulama Güncellemeleri (GitHub)" FontSize="15.5" FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextPrimaryBrush}" />
+                    </DockPanel>
+
+                    <TextBlock Text="Yeni bir sürüm yayınlandığında uygulama açılışta otomatik olarak algılar ve alt çubukta bildirir. Dilediğin zaman manuel kontrol edebilirsin."
+                               Foreground="{StaticResource TextSubtleBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12" />
+
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Güncellemeleri Denetle" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0"
+                                Command="{Binding CheckUpdatesCommand}" />
+                        <Button Content="Yeni Sürümü İndir &amp; Kur" Style="{StaticResource SuccessButtonStyle}" Margin="0,0,8,0"
+                                Visibility="{Binding HasFoundUpdate, Converter={StaticResource BoolToVis}}"
+                                Command="{Binding InstallFoundUpdateCommand}" />
+                        <Button Content="GitHub Sürümler Sayfası" Style="{StaticResource SecondaryButtonStyle}"
+                                Command="{Binding OpenGitHubReleasesCommand}" />
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding UpdateStatusText}" Foreground="{StaticResource AccentGreenBrush}" FontSize="12.5"
+                               Visibility="{Binding UpdateStatusText, Converter={StaticResource StrNotEmptyToVis}}" Margin="0,10,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

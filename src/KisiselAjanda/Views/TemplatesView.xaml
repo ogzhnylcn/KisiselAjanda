@@ -1,0 +1,60 @@
+<UserControl x:Class="KisiselAjanda.Views.TemplatesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="{StaticResource BgContentBrush}"
+             FontFamily="{StaticResource UiFont}">
+    <Grid Margin="26,22,26,24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,16">
+            <Button DockPanel.Dock="Right" Content="+ Yeni Şablon Ekle" Style="{StaticResource PrimaryButtonStyle}"
+                    Command="{Binding AddTemplateCommand}" VerticalAlignment="Center" />
+            <StackPanel>
+                <TextBlock Text="Hazır Not Şablonları" FontSize="24" FontWeight="Bold" Foreground="{StaticResource TextPrimaryBrush}" />
+                <TextBlock Text="Tekrar eden kayıtlar için tek tıkla yeni not başlatabileceğin şablonlar."
+                           Foreground="{StaticResource TextMutedBrush}" FontSize="12.5" Margin="0,4,0,0" />
+            </StackPanel>
+        </DockPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding Templates}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Width="290" Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderCardBrush}"
+                                BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,0,14,14">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,8">
+                                    <Button DockPanel.Dock="Right" Content="Sil" Style="{StaticResource DangerButtonStyle}" Padding="7,2" FontSize="11"
+                                            Visibility="{Binding IsBuiltIn, Converter={StaticResource InvBoolToVis}}"
+                                            Command="{Binding DataContext.DeleteTemplateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" />
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Path Data="{Binding IconKey, Converter={StaticResource IconKeyToGeometry}}"
+                                              Stroke="{Binding ColorHex, Converter={StaticResource HexToBrush}}"
+                                              StrokeThickness="1.9" Width="18" Height="18" Stretch="Uniform" Margin="0,0,9,0" />
+                                        <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <TextBlock Text="{Binding Description}" Foreground="{StaticResource TextMutedBrush}" FontSize="12"
+                                           TextWrapping="Wrap" MinHeight="34" Margin="0,0,0,12" />
+
+                                <Button Content="Bu Şablondan Not Aç" Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Stretch"
+                                        Command="{Binding DataContext.UseTemplateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

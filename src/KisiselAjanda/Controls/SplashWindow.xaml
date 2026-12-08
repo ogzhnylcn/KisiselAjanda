@@ -1,0 +1,48 @@
+<Window x:Class="KisiselAjanda.Controls.SplashWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="370" Height="180"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        WindowStartupLocation="CenterScreen" ShowInTaskbar="False" Topmost="True"
+        ResizeMode="NoResize" Opacity="0"
+        FontFamily="{StaticResource UiFont}">
+    <Border Margin="12" CornerRadius="14" Background="#141A26"
+            BorderBrush="{StaticResource AccentAmberBrush}" BorderThickness="1.2">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="18" ShadowDepth="4" Color="#000000" Opacity="0.55" />
+        </Border.Effect>
+
+        <Grid Margin="22,20">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Brand Emblem + Title -->
+            <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <Image Source="pack://application:,,,/KisiselAjanda;component/Assets/app-icon.png"
+                       Width="48" Height="48" Margin="0,0,14,0"
+                       RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Kişisel Ajanda" Foreground="{StaticResource TextPrimaryBrush}" FontSize="19" FontWeight="Bold" />
+                    <TextBlock x:Name="StatusText" Text="Uygulama başlatılıyor..." Foreground="{StaticResource TextMutedBrush}"
+                               FontSize="12.5" Margin="0,3,0,0" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Sleek Animated Progress Bar -->
+            <Border Grid.Row="1" Height="4" CornerRadius="2" Background="#232D40" ClipToBounds="True" Margin="0,16,0,6">
+                <Border x:Name="ProgressBarThumb" Width="110" Height="4" CornerRadius="2"
+                        Background="{StaticResource AccentAmberBrush}" HorizontalAlignment="Left">
+                    <Border.RenderTransform>
+                        <TranslateTransform x:Name="BarTransform" X="-110" />
+                    </Border.RenderTransform>
+                </Border>
+            </Border>
+
+            <TextBlock Grid.Row="2" Text="Yerel SQLite • Çevrimdışı Hazır" Foreground="{StaticResource TextSubtleBrush}"
+                       FontSize="10.5" HorizontalAlignment="Right" />
+        </Grid>
+    </Border>
+</Window>

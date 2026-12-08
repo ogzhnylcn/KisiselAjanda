@@ -1,0 +1,47 @@
+<UserControl x:Class="KisiselAjanda.Controls.CodeBlockControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="{StaticResource UiFont}">
+    <Grid Background="{StaticResource BgCodeBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Code Language & Copy Sub-Bar -->
+        <Border Grid.Row="0" Background="#141A26" BorderBrush="{StaticResource BorderSubtleBrush}"
+                BorderThickness="0,0,0,1" Padding="10,5">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="ModeToggleBtn" Content="Düzenle" Style="{StaticResource SecondaryButtonStyle}"
+                            Padding="8,3" FontSize="11.5" Margin="0,0,6,0" Click="ToggleEditMode_Click" />
+                    <Button x:Name="CopyBtn" Content="Kopyala" Style="{StaticResource SecondaryButtonStyle}"
+                            Padding="9,3" FontSize="11.5" Click="Copy_Click" />
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <ComboBox x:Name="LangCombo" Style="{StaticResource DarkComboBoxStyle}" Width="116" Padding="7,3" FontSize="11.5"
+                              SelectionChanged="LangCombo_SelectionChanged" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Highlighted Read/Click-to-Edit Area -->
+        <Grid Grid.Row="1" Margin="10,8">
+            <RichTextBox x:Name="HighlightViewer" IsReadOnly="True" IsDocumentEnabled="False"
+                         Background="Transparent" BorderThickness="0"
+                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                         FontFamily="{StaticResource MonoFont}" FontSize="13"
+                         Cursor="IBeam" PreviewMouseDoubleClick="HighlightViewer_DoubleClick" />
+
+            <TextBox x:Name="CodeEditorBox" Visibility="Collapsed"
+                     Background="#0D1119" Foreground="#E2E8F0" CaretBrush="{StaticResource AccentAmberBrush}"
+                     BorderBrush="{StaticResource BorderCardBrush}" BorderThickness="1" Padding="10,8"
+                     FontFamily="{StaticResource MonoFont}" FontSize="13"
+                     AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap"
+                     HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                     MinHeight="78"
+                     TextChanged="CodeEditorBox_TextChanged" LostFocus="CodeEditorBox_LostFocus" />
+        </Grid>
+    </Grid>
+</UserControl>

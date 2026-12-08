@@ -1,0 +1,539 @@
+using System.IO;
+using KisiselAjanda.Data;
+using KisiselAjanda.Models;
+using KisiselAjanda.Services;
+using Microsoft.Data.Sqlite;
+using Xunit;
+
+namespace KisiselAjanda.Tests;
+
+public class AjandaCoreTests : IDisposable
+{
+    private readonly string _tempDir;
+    private readonly AppPaths _paths;
+    private readonly DatabaseContext _db;
+    private readonly AjandaRepository _repo;
+
+    public AjandaCoreTests()
+    {
+        _tempDir = Path.Combine(Path.GetTempPath(), "KisiselAjandaTests_" + Guid.NewGuid().ToString("N"));
+        _paths = new AppPaths(_tempDir);
+        _db = new DatabaseContext(_paths);
+        _db.Initialize();
+        _repo = new AjandaRepository(_db);
+    }
+
+    public void Dispose()
+    {
+        SqliteConnection.ClearAllPools();
+        try { if (Directory.Exists(_tempDir)) Directory.Delete(_tempDir, recursive: true); } catch { }
+    }
+
+    [Fact]
+    public void CategoryDepth_EnforcesMaximumFourLevels_OnCreateAndMove()
+    {
+        var l1 = _repo.SaveCategory(new CategoryItem { Name = "Seviye 1" });
+        var l2 = _repo.SaveCategory(new CategoryItem { Name = "Seviye 2", ParentId = l1.Id });
+        var l3 = _repo.SaveCategory(new CategoryItem { Name = "Seviye 3", ParentId = l2.Id });
+        var l4 = _repo.SaveCategory(new CategoryItem { Name = "Seviye 4", ParentId = l3.Id });
+
+        Assert.Equal(4, _repo.GetCategoryDepth(l4.Id));
+
+        // 5th level must throw
+        Assert.Throws<InvalidOperationException>(() =>
+            _repo.SaveCategory(new CategoryItem { Name = "Seviye 5", ParentId = l4.Id }));
+
+        // Moving a 2-level subtree under level 3 (3 + 2 = 5) must throw
+        var subRoot = _repo.SaveCategory(new CategoryItem { Name = "Alt Kök" });
+        _repo.SaveCategory(new CategoryItem { Name = "Alt Çocuk", ParentId = subRoot.Id });
+        Assert.Throws<InvalidOperationException>(() => _repo.MoveCategory(subRoot.Id, l3.Id));
+
+        // Moving into own descendant must throw
+        Assert.Throws<InvalidOperationException>(() => _repo.MoveCategory(l1.Id, l2.Id));
+
+        // Valid move under level 2 (2 + 2 = 4) must succeed
+        _repo.MoveCategory(subRoot.Id, l2.Id);
+        Assert.Equal(3, _repo.GetCategoryDepth(subRoot.Id));
+    }
+
+    [Fact]
+    public void NotesAndBlocks_PersistAndSearchWithFts5AndTurkishCharacters()
+    {
+        var cat = _repo.SaveCategory(new CategoryItem { Name = "Yazılım Projeleri" });
+        var note = _repo.SaveNote(new NoteItem
+        {
+            CategoryId = cat.Id,
+            Title = "İstilacı Düşman Dalga Algoritması",
+            Status = ItemStatus.InProgress,
+            IsTask = true,
+            Blocks = new()
+            {
+                new() { Type = BlockType.Text, Content = "Özel optimizasyon notları burada." },
+                new()
+                {
+                    Type = BlockType.Checklist,
+                    ChecklistItems = new()
+                    {
+                        new() { Text = "Çarpışma kutusunu iyileştir", IsChecked = true },
+                        new() { Text = "Ses efektlerini bağla", IsChecked = false }
+                    }
+                },
+                new() { Type = BlockType.Code, Language = "csharp", Content = "public int CalculateWaveSpeed(int w) => w * 42;" },
+                new() { Type = BlockType.Image, ImageRelativePath = "Media/sample.png", ImageCaption = "Ekran Görüntüsü" }
+            }
+        });
+
+        var reloaded = _repo.GetNoteById(note.Id, includeBlocks: true);
+        Assert.NotNull(reloaded);
+        Assert.Equal(4, reloaded!.Blocks.Count);
+        Assert.Equal("csharp", reloaded.Blocks[2].Language);
+        Assert.True(reloaded.Blocks[1].ChecklistItems[0].IsChecked);
+
+        // Search inside code block
+        var codeHits = _repo.SearchAll("CalculateWaveSpeed");
+        Assert.Contains(codeHits, r => r.EntityType == "Note" && r.Id == note.Id);
+
+        // Search Turkish word in checklist
+        var trHits = _repo.SearchAll("Çarpışma");
+        Assert.Contains(trHits, r => r.EntityType == "Note" && r.Id == note.Id);
+    }
+
+    [Fact]
+    public void StatusPriority_FollowsExactPrdOrder()
+    {
+        var expected = new[]
+        {
+            ItemStatus.InProgress,
+            ItemStatus.Maintenance,
+            ItemStatus.Idea,
+            ItemStatus.Deferred,
+            ItemStatus.Completed,
+            ItemStatus.Cancelled,
+            ItemStatus.None
+        };
+
+        var sorted = Enum.GetValues<ItemStatus>().OrderBy(s => s.GetSortPriority()).ToArray();
+        Assert.Equal(expected, sorted);
+    }
+
+    [Fact]
+    public void MaintenanceWorkflow_UpToDateAndNeedsUpdateActionsWorkCorrectly()
+    {
+        var projA = _repo.SaveCategory(new CategoryItem
+        {
+            Name = "TamgaApp",
+            Status = ItemStatus.Completed,
+            MaintenanceIntervalDays = 30,
+            NextCheckAt = DateTime.Today.AddDays(-1)
+        });
+
+        var projB = _repo.SaveNote(new NoteItem
+        {
+            Title = "DinamikAda",
+            Status = ItemStatus.Completed,
+            MaintenanceIntervalDays = 90,
+            NextCheckAt = DateTime.Today
+        });
+
+        var due = _repo.GetMaintenanceDueItems();
+        Assert.Equal(2, due.Count);
+
+        // Mark A up to date -> stays Completed, rescheduled +30 days
+        _repo.MarkMaintenanceUpToDate(projA.Id, isCategory: true);
+        var updatedA = _repo.GetCategoryById(projA.Id)!;
+        Assert.Equal(ItemStatus.Completed, updatedA.Status);
+        Assert.Equal(DateTime.Today.AddDays(30), updatedA.NextCheckAt!.Value.Date);
+
+        // Mark B needs update -> becomes Maintenance, NextCheckAt cleared
+        _repo.MarkMaintenanceNeedsUpdate(projB.Id, isCategory: false);
+        var updatedB = _repo.GetNoteById(projB.Id, false)!;
+        Assert.Equal(ItemStatus.Maintenance, updatedB.Status);
+        Assert.Null(updatedB.NextCheckAt);
+
+        Assert.Empty(_repo.GetMaintenanceDueItems());
+    }
+
+    [Fact]
+    public void Payments_MarkPaid_AdvancesRecurringAndCompletesOneTime()
+    {
+        var dueDate = new DateTime(DateTime.Today.Year, DateTime.Today.Month, Math.Min(15, DateTime.DaysInMonth(DateTime.Today.Year, DateTime.Today.Month)));
+        var monthly = _repo.SavePayment(new PaymentItem
+        {
+            Title = "Fiber İnternet",
+            Amount = 320,
+            DueDate = dueDate,
+            Recurrence = RecurrenceType.Monthly
+        });
+        var yearly = _repo.SavePayment(new PaymentItem
+        {
+            Title = "Domain Yenileme",
+            Amount = 500,
+            DueDate = dueDate,
+            Recurrence = RecurrenceType.Yearly
+        });
+        var oneTime = _repo.SavePayment(new PaymentItem
+        {
+            Title = "Tamir Masrafı",
+            Amount = 180,
+            DueDate = dueDate,
+            Recurrence = RecurrenceType.OneTime
+        });
+
+        var afterMonthly = _repo.MarkPaymentPaid(monthly.Id);
+        Assert.False(afterMonthly.IsPaid);
+        Assert.Equal(dueDate.AddMonths(1), afterMonthly.DueDate.Date);
+
+        var afterYearly = _repo.MarkPaymentPaid(yearly.Id);
+        Assert.False(afterYearly.IsPaid);
+        Assert.Equal(dueDate.AddYears(1), afterYearly.DueDate.Date);
+
+        var afterOneTime = _repo.MarkPaymentPaid(oneTime.Id);
+        Assert.True(afterOneTime.IsPaid);
+
+        Assert.Equal(3, _repo.GetPaymentHistory().Count);
+        var (monthTotal, monthRemaining) = _repo.GetCurrentMonthPaymentTotals();
+        Assert.Equal(1000, monthTotal);
+        Assert.Equal(0, monthRemaining);
+    }
+
+    [Fact]
+    public void Trash_SoftDeleteRestoreAnd30DayPurge()
+    {
+        var cat = _repo.SaveCategory(new CategoryItem { Name = "Silinecek Klasör" });
+        var note = _repo.SaveNote(new NoteItem { CategoryId = cat.Id, Title = "İçindeki Not" });
+
+        _repo.SoftDeleteCategory(cat.Id);
+        Assert.Empty(_repo.GetAllCategories());
+        Assert.Empty(_repo.GetAllNotes());
+        Assert.Equal(2, _repo.GetTrashCount());
+
+        // Restore category restores note too
+        _repo.RestoreTrashEntry(cat.Id, "Category");
+        Assert.Single(_repo.GetAllCategories());
+        Assert.Single(_repo.GetAllNotes());
+        Assert.Equal(0, _repo.GetTrashCount());
+
+        // Expire old trash item (> 30 days)
+        var oldNote = _repo.SaveNote(new NoteItem { Title = "Eski Not", DeletedAt = DateTime.Now.AddDays(-35) });
+        var recentNote = _repo.SaveNote(new NoteItem { Title = "Yeni Silinen", DeletedAt = DateTime.Now.AddDays(-5) });
+        var purged = _repo.PurgeExpiredTrash(30);
+        Assert.Equal(1, purged);
+        Assert.Null(_repo.GetNoteById(oldNote.Id, false));
+        Assert.NotNull(_repo.GetNoteById(recentNote.Id, false));
+    }
+
+    [Fact]
+    public void TemplatesBackupMarkdownAndSyntaxHighlighter_WorkAsExpected()
+    {
+        _repo.EnsureBuiltInTemplates();
+        var templates = _repo.GetAllTemplates();
+        Assert.True(templates.Count >= 4);
+
+        var note = _repo.CreateNoteFromTemplate(templates[0], customTitle: "Test Fikir");
+        Assert.Equal("Test Fikir", note.Title);
+        Assert.NotEmpty(note.Blocks);
+
+        // Markdown export
+        note.Blocks.Add(new NoteBlock { Type = BlockType.Code, Language = "sql", Content = "SELECT * FROM Notes;" });
+        var md = MarkdownExportService.ExportNoteToMarkdown(note, "Fikirler");
+        Assert.Contains("# Test Fikir", md);
+        Assert.Contains("```sql", md);
+        Assert.Contains("- [ ] ", md);
+
+        // Local Backup
+        var backupSvc = new BackupService(_db, _paths);
+        var backupPath = backupSvc.CreateBackup("test_bkp");
+        Assert.True(File.Exists(backupPath));
+        Assert.True(new FileInfo(backupPath).Length > 0);
+
+        // Syntax highlighter tokenization
+        var tokens = SyntaxHighlighter.Tokenize("public int x = 42; // yorum", "csharp");
+        Assert.Contains(tokens, t => t.Text == "public" && t.Kind == SyntaxTokenKind.Keyword);
+        Assert.Contains(tokens, t => t.Text == "42" && t.Kind == SyntaxTokenKind.Number);
+        Assert.Contains(tokens, t => t.Text.StartsWith("//") && t.Kind == SyntaxTokenKind.Comment);
+
+        // Icon catalog — verify EVERY vector icon parses cleanly and stays in 0..26 canvas
+        Assert.True(IconCatalog.All.Count >= 40);
+        Assert.NotEmpty(IconCatalog.Filter("Yazılım & Teknoloji", "kod"));
+        foreach (var icon in IconCatalog.All)
+        {
+            var geom = IconCatalog.GetGeometry(icon.Key);
+            Assert.False(geom.IsEmpty(), $"Icon '{icon.Key}' parsed empty.");
+            Assert.True(geom.Bounds.Left >= -2 && geom.Bounds.Top >= -2 && geom.Bounds.Right <= 26 && geom.Bounds.Bottom <= 26,
+                $"Icon '{icon.Key}' bounds out of range: {geom.Bounds}");
+        }
+    }
+
+    [Fact]
+    public void WpfUiSmokeTest_AllViewsAndMainWindowInstantiateWithoutXamlErrors()
+    {
+        Exception? uiEx = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var app = System.Windows.Application.Current ?? new System.Windows.Application();
+                var dict = new System.Windows.ResourceDictionary
+                {
+                    Source = new Uri("pack://application:,,,/KisiselAjanda;component/Themes/DarkTheme.xaml", UriKind.Absolute)
+                };
+                app.Resources.MergedDictionaries.Add(dict);
+
+                _repo.SeedInitialDemoData();
+
+                // Starter seed should ONLY have 5 clean categories + built-in templates (no fake notes/payments)
+                Assert.Equal(5, _repo.GetAllCategories().Count);
+                Assert.Empty(_repo.GetAllNotes());
+                Assert.Empty(_repo.GetAllPayments());
+                Assert.True(_repo.GetAllTemplates().Count >= 4);
+
+                var settingsStore = new SettingsStore(_paths);
+                var media = new MediaService(_paths);
+                var backup = new BackupService(_db, _paths);
+                var notifications = new NotificationService(null);
+                var sync = new GoogleDriveSyncService(_paths, backup, settingsStore);
+
+                var mainVm = new ViewModels.MainViewModel(_paths, settingsStore, _repo, media, backup, sync, notifications);
+                var win = new MainWindow(mainVm, settingsStore, _repo);
+                Assert.NotNull(win);
+
+                // Initially no uncategorized notes -> virtual group should NOT appear
+                Assert.DoesNotContain(mainVm.CategoryTree, n => n.IsVirtualGroup);
+
+                // 1) Empty draft test: creating a blank new note and closing it without editing MUST NOT save it
+                mainVm.CreateNewNote(null);
+                var emptyDraftTab = mainVm.SelectedTab!;
+                Assert.Empty(_repo.GetAllNotes());
+                Assert.DoesNotContain(mainVm.CategoryTree, n => n.IsVirtualGroup);
+                mainVm.CloseTab(emptyDraftTab);
+                Assert.Empty(_repo.GetAllNotes());
+                Assert.Equal(0, _repo.GetTrashCount());
+
+                // 2) Creating a new note, typing content, and moving/resizing its block in 2D MUST save & persist
+                mainVm.CreateNewNote(null);
+                var editedNoteVm = (ViewModels.NoteEditorViewModel)mainVm.SelectedTab!.Content;
+                editedNoteVm.Blocks[0].Content = "Serbest pano test metni";
+                editedNoteVm.Blocks[0].PosX = 640;
+                editedNoteVm.Blocks[0].PosY = 320;
+                editedNoteVm.Blocks[0].BlockWidth = 380;
+                editedNoteVm.Blocks[0].BlockHeight = 240;
+                editedNoteVm.Blocks[0].ZIndex = 4;
+                editedNoteVm.SaveImmediately();
+
+                var reloaded2d = _repo.GetNoteById(editedNoteVm.NoteId, includeBlocks: true)!;
+                Assert.Equal(640, reloaded2d.Blocks[0].PosX);
+                Assert.Equal(320, reloaded2d.Blocks[0].PosY);
+                Assert.Equal(380, reloaded2d.Blocks[0].BlockWidth);
+                Assert.Equal(240, reloaded2d.Blocks[0].BlockHeight);
+                Assert.Equal(4, reloaded2d.Blocks[0].ZIndex);
+
+                // Also verify untouched template draft is NOT saved when closed without editing
+                mainVm.CreateNoteFromTemplate(_repo.GetAllTemplates().First());
+                var untouchedTplTab = mainVm.SelectedTab!;
+                Assert.Single(_repo.GetAllNotes()); // still only editedNoteVm
+                mainVm.CloseTab(untouchedTplTab);
+                Assert.Single(_repo.GetAllNotes()); // not saved!
+
+                // Now open template draft and edit it -> saves and joins 'Kategorize Edilmemiş (2)'
+                mainVm.CreateNoteFromTemplate(_repo.GetAllTemplates().First());
+                var editedTplVm = (ViewModels.NoteEditorViewModel)mainVm.SelectedTab!.Content;
+                editedTplVm.Blocks[0].Content += " düzenlendi";
+                editedTplVm.SaveImmediately();
+                var uncatGroup = mainVm.CategoryTree.FirstOrDefault(n => n.IsVirtualGroup);
+                Assert.NotNull(uncatGroup);
+                Assert.Contains("Kategorize Edilmemiş", uncatGroup!.Title);
+                Assert.Equal(2, uncatGroup.Children.Count);
+
+                // Exercise opening all tab kinds + note + category
+                var firstNote = _repo.GetAllNotes().First();
+                var firstCat = _repo.GetAllCategories().First();
+                mainVm.OpenNoteTab(firstNote.Id);
+                mainVm.OpenCategoryTab(firstCat.Id);
+                mainVm.OpenPaymentsTab();
+                mainVm.OpenTemplatesTab();
+                mainVm.OpenTrashTab();
+                mainVm.OpenSettingsTab();
+                Assert.True(mainVm.Tabs.Count >= 7);
+
+                // Instantiate every UserControl view + NoteSettingsDialog cleanly
+                var activeNoteVm = (ViewModels.NoteEditorViewModel)mainVm.Tabs.First(t => t.Kind == TabKind.Note).Content;
+                _ = new Views.DashboardView { DataContext = mainVm.DashboardVm };
+                _ = new Views.NoteEditorView { DataContext = activeNoteVm };
+                _ = new Views.CategoryView { DataContext = mainVm.Tabs.First(t => t.Kind == TabKind.Category).Content };
+                _ = new Views.PaymentsView { DataContext = mainVm.Tabs.First(t => t.Kind == TabKind.Payments).Content };
+                _ = new Views.TemplatesView { DataContext = mainVm.Tabs.First(t => t.Kind == TabKind.Templates).Content };
+                _ = new Views.TrashView { DataContext = mainVm.Tabs.First(t => t.Kind == TabKind.Trash).Content };
+                _ = new Views.SettingsView { DataContext = mainVm.Tabs.First(t => t.Kind == TabKind.Settings).Content };
+                _ = new Controls.CodeBlockControl();
+                _ = new Controls.NoteSettingsDialog(activeNoteVm.CurrentNoteSnapshot, _repo.GetAllCategories());
+                _ = new Controls.CategoryDialog();
+                _ = new Controls.SplashWindow();
+                _ = new Controls.UpdateDialog(
+                    new UpdateService(currentVersionOverride: new Version(1, 0, 0)),
+                    new UpdateInfo(new Version(1, 0, 0), new Version(1, 1, 0), "v1.1.0", "v1.1.0", "Test notları", "https://github.com/ogzhnylcn/KisiselAjanda/releases", "https://example.com/Setup.exe", "KisiselAjanda-Setup-1.1.0.exe", 75_000_000),
+                    () => { });
+
+                // Regression test: Deleting a note from inside NoteEditorViewModel MUST move it to Trash and NOT resurrect it on tab close!
+                var deletedId = activeNoteVm.NoteId;
+                activeNoteVm.DeleteNoteCommand.Execute(null);
+                var dbDeleted = _repo.GetNoteById(deletedId, false);
+                Assert.NotNull(dbDeleted);
+                Assert.NotNull(dbDeleted!.DeletedAt);
+                Assert.Contains(_repo.GetTrashEntries(), t => t.EntityType == "Note" && t.Id == deletedId);
+                Assert.DoesNotContain(mainVm.Tabs, t => t.TabKey == $"note:{deletedId}");
+
+                // Move remaining uncategorized note into a real category -> 'Kategorize Edilmemiş' disappears
+                var remainingNote = _repo.GetAllNotes().Single();
+                _repo.MoveNote(remainingNote.Id, firstCat.Id);
+                Assert.DoesNotContain(mainVm.CategoryTree, n => n.IsVirtualGroup);
+
+                // Verify Chrome tab close & Ctrl+Shift+T reopen
+                mainVm.OpenNoteTab(remainingNote.Id);
+                var noteTab = mainVm.Tabs.First(t => t.TabKey == $"note:{remainingNote.Id}");
+                mainVm.CloseTab(noteTab);
+                Assert.DoesNotContain(mainVm.Tabs, t => t.TabKey == noteTab.TabKey);
+                mainVm.ReopenLastClosedTab();
+                Assert.Contains(mainVm.Tabs, t => t.TabKey == noteTab.TabKey);
+
+                // Verify Dashboard tab cannot be closed
+                var dashTab = mainVm.Tabs.First(t => t.Kind == TabKind.Dashboard);
+                mainVm.CloseTab(dashTab);
+                Assert.Contains(mainVm.Tabs, t => t.Kind == TabKind.Dashboard);
+
+                // Live-render MainWindow locally (skipped only on headless CI where interactive desktop may differ)
+                if (!string.Equals(Environment.GetEnvironmentVariable("CI"), "true", StringComparison.OrdinalIgnoreCase))
+                {
+                    win.ShowInTaskbar = false;
+                    win.Left = -20000;
+                    win.Show();
+                    PumpDispatcher(150);
+
+                    mainVm.OpenSettingsTab();
+                    mainVm.CreateNewNote(null);
+                    mainVm.ToggleSidebarCommand.Execute(null);
+                    mainVm.ToggleSidebarCommand.Execute(null);
+                    mainVm.OpenSearchCommand.Execute(null);
+                    mainVm.CloseSearchCommand.Execute(null);
+                    win.WindowState = System.Windows.WindowState.Maximized;
+                    PumpDispatcher(150);
+                    win.WindowState = System.Windows.WindowState.Normal;
+                    PumpDispatcher(100);
+                    win.ForceClose();
+                }
+            }
+            catch (Exception ex)
+            {
+                uiEx = ex;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.Null(uiEx);
+    }
+
+    private static void PumpDispatcher(int milliseconds)
+    {
+        var frame = new System.Windows.Threading.DispatcherFrame();
+        var timer = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(milliseconds)
+        };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            frame.Continue = false;
+        };
+        timer.Start();
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
+    }
+
+    [Fact]
+    public void LegacySchemaMigration_Adds2dColumnsWithoutDataLoss()
+    {
+        var migDir = Path.Combine(Path.GetTempPath(), "KisiselAjandaMig_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var migPaths = new AppPaths(migDir);
+            var legacyConnStr = new SqliteConnectionStringBuilder { DataSource = migPaths.DatabasePath }.ToString();
+            using (var c = new SqliteConnection(legacyConnStr))
+            {
+                c.Open();
+                using var cmd = c.CreateCommand();
+                cmd.CommandText = """
+                    CREATE TABLE Notes (
+                        Id TEXT PRIMARY KEY, CategoryId TEXT NULL, Title TEXT NOT NULL, IconKey TEXT NOT NULL DEFAULT 'file-text',
+                        ColorHex TEXT NOT NULL DEFAULT '#94A3B8', Status INTEGER NOT NULL DEFAULT 0, IsTask INTEGER NOT NULL DEFAULT 0,
+                        IsTaskCompleted INTEGER NOT NULL DEFAULT 0, IsPinned INTEGER NOT NULL DEFAULT 0, SortOrder INTEGER NOT NULL DEFAULT 0,
+                        DueDate TEXT NULL, MaintenanceIntervalDays INTEGER NULL, LastCheckedAt TEXT NULL, NextCheckAt TEXT NULL,
+                        CreatedAt TEXT NOT NULL, UpdatedAt TEXT NOT NULL, DeletedAt TEXT NULL
+                    );
+                    CREATE TABLE NoteBlocks (
+                        Id TEXT PRIMARY KEY, NoteId TEXT NOT NULL, Type INTEGER NOT NULL DEFAULT 0, SortOrder INTEGER NOT NULL DEFAULT 0,
+                        Content TEXT NOT NULL DEFAULT '', Language TEXT NOT NULL DEFAULT 'csharp',
+                        ImageRelativePath TEXT NOT NULL DEFAULT '', ImageCaption TEXT NOT NULL DEFAULT '', ChecklistJson TEXT NOT NULL DEFAULT '[]'
+                    );
+                    INSERT INTO Notes (Id, Title, CreatedAt, UpdatedAt) VALUES ('n1', 'Eski Not', '2026-12-01T10:00:00.0000000', '2026-12-01T10:00:00.0000000');
+                    INSERT INTO NoteBlocks (Id, NoteId, Type, Content) VALUES ('b1', 'n1', 0, 'Eski icerik');
+                    """;
+                cmd.ExecuteNonQuery();
+            }
+
+            var migDb = new DatabaseContext(migPaths);
+            migDb.Initialize();
+            var migRepo = new AjandaRepository(migDb);
+
+            var note = migRepo.GetNoteById("n1", includeBlocks: true);
+            Assert.NotNull(note);
+            Assert.Single(note!.Blocks);
+            Assert.Equal("Eski icerik", note.Blocks[0].Content);
+            Assert.Equal(24, note.Blocks[0].PosX);
+            Assert.Equal(520, note.Blocks[0].BlockWidth);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            try { if (Directory.Exists(migDir)) Directory.Delete(migDir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void UpdateService_ParsesGitHubReleaseAndComparesVersionsCorrectly()
+    {
+        var sampleJson = """
+            {
+              "tag_name": "v1.2.0",
+              "name": "Kişisel Ajanda v1.2.0",
+              "body": "- Yeni özellikler eklendi\n- Hata düzeltmeleri",
+              "html_url": "https://github.com/ogzhnylcn/KisiselAjanda/releases/tag/v1.2.0",
+              "assets": [
+                {
+                  "name": "checksums.txt",
+                  "browser_download_url": "https://example.com/checksums.txt",
+                  "size": 128
+                },
+                {
+                  "name": "KisiselAjanda-Setup-1.2.0.exe",
+                  "browser_download_url": "https://example.com/KisiselAjanda-Setup-1.2.0.exe",
+                  "size": 78643200
+                }
+              ]
+            }
+            """;
+
+        var newerResult = UpdateService.ParseReleaseJson(sampleJson, new Version(1, 0, 0));
+        Assert.True(newerResult.Success);
+        Assert.NotNull(newerResult.UpdateInfo);
+        Assert.True(newerResult.UpdateInfo!.IsUpdateAvailable);
+        Assert.Equal(new Version(1, 2, 0), newerResult.UpdateInfo.LatestVersion);
+        Assert.Equal("KisiselAjanda-Setup-1.2.0.exe", newerResult.UpdateInfo.InstallerFileName);
+        Assert.Equal("https://example.com/KisiselAjanda-Setup-1.2.0.exe", newerResult.UpdateInfo.InstallerDownloadUrl);
+
+        var sameResult = UpdateService.ParseReleaseJson(sampleJson, new Version(1, 2, 0));
+        Assert.True(sameResult.Success);
+        Assert.False(sameResult.UpdateInfo!.IsUpdateAvailable);
+
+        Assert.Equal(new Version(2, 1, 3), UpdateService.ParseTagVersion("v2.1.3-beta"));
+    }
+}

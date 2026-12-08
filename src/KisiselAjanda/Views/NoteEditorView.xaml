@@ -1,0 +1,325 @@
+<UserControl x:Class="KisiselAjanda.Views.NoteEditorView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ctrl="clr-namespace:KisiselAjanda.Controls"
+             Background="{StaticResource BgContentBrush}"
+             FontFamily="{StaticResource UiFont}"
+             PreviewKeyDown="NoteEditor_PreviewKeyDown">
+
+    <UserControl.Resources>
+        <!-- Subtle 24px Spatial Dot Grid Background for Freeform Canvas -->
+        <DrawingBrush x:Key="CanvasDotGridBrush" TileMode="Tile" Viewport="0,0,24,24" ViewportUnits="Absolute">
+            <DrawingBrush.Drawing>
+                <DrawingGroup>
+                    <GeometryDrawing Brush="{StaticResource BgContentBrush}">
+                        <GeometryDrawing.Geometry>
+                            <RectangleGeometry Rect="0,0,24,24" />
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                    <GeometryDrawing Brush="#263146">
+                        <GeometryDrawing.Geometry>
+                            <EllipseGeometry Center="12,12" RadiusX="1" RadiusY="1" />
+                        </GeometryDrawing.Geometry>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingBrush.Drawing>
+        </DrawingBrush>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Clean Minimal Header + Single 'Düzenle' Button -->
+        <Border Grid.Row="0" Background="#171D2A" BorderBrush="{StaticResource BorderSubtleBrush}"
+                BorderThickness="0,0,0,1" Padding="24,14">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButtonStyle}"
+                        Command="{Binding OpenSettingsCommand}"
+                        Padding="12,7" VerticalAlignment="Center"
+                        ToolTip="Not adı, kategori, durum, görev, sabitleme, dışa aktarma ve silme ayarları">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Data="{Binding Source='settings', Converter={StaticResource IconKeyToGeometry}}"
+                              Stroke="{StaticResource AccentAmberBrush}" StrokeThickness="1.8"
+                              Width="14" Height="14" Stretch="Uniform" Margin="0,0,7,0" />
+                        <TextBlock Text="Düzenle" FontWeight="SemiBold" FontSize="12.5" />
+                    </StackPanel>
+                </Button>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
+                    <Border Width="38" Height="38" CornerRadius="9" Background="{StaticResource BgCardBrush}"
+                            BorderBrush="{StaticResource BorderCardBrush}" BorderThickness="1"
+                            Margin="0,0,12,0" VerticalAlignment="Center">
+                        <Path Data="{Binding IconKey, Converter={StaticResource IconKeyToGeometry}}"
+                              Stroke="{Binding ColorHex, Converter={StaticResource HexToBrush}}"
+                              StrokeThickness="1.9" Width="19" Height="19" Stretch="Uniform" />
+                    </Border>
+
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Title}" FontSize="21" FontWeight="Bold"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   TextTrimming="CharacterEllipsis"
+                                   TextDecorations="{Binding IsTaskCompleted, Converter={StaticResource BoolToStrike}}" />
+
+                        <WrapPanel Margin="0,3,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding CategoryBreadcrumb}" Foreground="{StaticResource TextMutedBrush}"
+                                       FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock Text=" • " Foreground="{StaticResource TextSubtleBrush}" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding UpdatedAtText}" Foreground="{StaticResource TextSubtleBrush}"
+                                       FontSize="11.5" VerticalAlignment="Center" Margin="0,0,8,0" />
+
+                            <Border CornerRadius="10" Padding="8,2" Margin="0,0,6,0" VerticalAlignment="Center"
+                                    Background="{Binding Status, Converter={StaticResource StatusToBg}}"
+                                    Visibility="{Binding Status, Converter={StaticResource StatusNotNoneToVis}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="6" Height="6" Fill="{Binding Status, Converter={StaticResource StatusToFg}}" Margin="0,0,5,0" />
+                                    <TextBlock Text="{Binding Status, Converter={StaticResource StatusToName}}"
+                                               Foreground="{Binding Status, Converter={StaticResource StatusToFg}}"
+                                               FontSize="11" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border CornerRadius="8" Padding="7,2" Margin="0,0,6,0" VerticalAlignment="Center"
+                                    Background="{StaticResource AccentGreenSoftBrush}" BorderBrush="#1E4D36" BorderThickness="1"
+                                    Visibility="{Binding IsTask, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="Görev" Foreground="{StaticResource AccentGreenBrush}" FontSize="10.5" FontWeight="SemiBold" />
+                            </Border>
+
+                            <Border CornerRadius="8" Padding="7,2" Margin="0,0,6,0" VerticalAlignment="Center"
+                                    Background="{StaticResource AccentAmberSoftBrush}" BorderBrush="#664A17" BorderThickness="1"
+                                    Visibility="{Binding IsPinned, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="★ Sabitli" Foreground="{StaticResource AccentAmberBrush}" FontSize="10.5" FontWeight="SemiBold" />
+                            </Border>
+
+                            <Border CornerRadius="8" Padding="7,2" Margin="0,0,6,0" VerticalAlignment="Center"
+                                    Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderCardBrush}" BorderThickness="1"
+                                    Visibility="{Binding DueDateBadgeText, Converter={StaticResource StrNotEmptyToVis}}">
+                                <TextBlock Text="{Binding DueDateBadgeText}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="10.5" />
+                            </Border>
+
+                            <Border CornerRadius="8" Padding="7,2" VerticalAlignment="Center"
+                                    Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderCardBrush}" BorderThickness="1"
+                                    Visibility="{Binding MaintenanceBadgeText, Converter={StaticResource StrNotEmptyToVis}}">
+                                <TextBlock Text="{Binding MaintenanceBadgeText}" Foreground="{StaticResource AccentBlueBrush}" FontSize="10.5" />
+                            </Border>
+                        </WrapPanel>
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Freeform 2D Draggable & Resizable Spatial Canvas -->
+        <ScrollViewer x:Name="CanvasScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                      Background="{StaticResource CanvasDotGridBrush}" SizeChanged="CanvasScrollViewer_SizeChanged">
+            <ItemsControl ItemsSource="{Binding Blocks}" HorizontalAlignment="Left" VerticalAlignment="Top">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <Canvas Width="{Binding CanvasWidth}" Height="{Binding CanvasHeight}"
+                                HorizontalAlignment="Left" VerticalAlignment="Top"
+                                Background="Transparent" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+
+                <ItemsControl.ItemContainerStyle>
+                    <Style TargetType="ContentPresenter">
+                        <Setter Property="Canvas.Left" Value="{Binding PosX, Mode=TwoWay}" />
+                        <Setter Property="Canvas.Top" Value="{Binding PosY, Mode=TwoWay}" />
+                        <Setter Property="Panel.ZIndex" Value="{Binding ZIndex}" />
+                    </Style>
+                </ItemsControl.ItemContainerStyle>
+
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Width="{Binding BlockWidth}" Height="{Binding EffectiveHeight}" MinWidth="220" MinHeight="96"
+                              PreviewMouseDown="BlockCard_PreviewMouseDown">
+                            <Border x:Name="CardBorder" Background="{StaticResource BgCardBrush}"
+                                    BorderBrush="{StaticResource BorderCardBrush}" BorderThickness="1"
+                                    CornerRadius="9" ClipToBounds="True">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="30" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+
+                                    <!-- Unified Top Drag Handle Bar -->
+                                    <Grid Grid.Row="0" Background="#192130">
+                                        <!-- Full-width draggable Thumb behind buttons -->
+                                        <Thumb Cursor="SizeAll"
+                                               DragStarted="BlockMoveThumb_DragStarted"
+                                               DragDelta="BlockMoveThumb_DragDelta"
+                                               DragCompleted="BlockMoveThumb_DragCompleted"
+                                               ToolTip="Tut ve sürükle (istediğin yere taşı)">
+                                            <Thumb.Template>
+                                                <ControlTemplate TargetType="Thumb">
+                                                    <Border Background="#192130" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,0,0,1" />
+                                                </ControlTemplate>
+                                            </Thumb.Template>
+                                        </Thumb>
+
+                                        <DockPanel Margin="9,0,6,0" IsHitTestVisible="True">
+                                            <!-- Right actions (Delete block / Open image) -->
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding ChecklistProgressText}" Foreground="{StaticResource AccentGreenBrush}"
+                                                           FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"
+                                                           Visibility="{Binding IsChecklist, Converter={StaticResource BoolToVis}}"
+                                                           IsHitTestVisible="False" />
+                                                <Button Content="Aç" Style="{StaticResource IconButtonStyle}" Padding="6,2" FontSize="11" Margin="0,0,4,0"
+                                                        Visibility="{Binding IsImage, Converter={StaticResource BoolToVis}}"
+                                                        Command="{Binding OpenImageExternalCommand}" ToolTip="Görseli harici aç" />
+                                                <Button Content="×" Style="{StaticResource IconButtonStyle}" Padding="6,1" FontSize="13"
+                                                        Command="{Binding DeleteBlockCommand}" ToolTip="Bloğu sil" />
+                                            </StackPanel>
+
+                                            <!-- Left Grip Dots + Block Type Badge (pass clicks through to Thumb!) -->
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False">
+                                                <TextBlock Text="⋮⋮" Foreground="{StaticResource TextSubtleBrush}" FontSize="12" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                                <Path Data="{Binding TypeIconKey, Converter={StaticResource IconKeyToGeometry}}"
+                                                      Stroke="{Binding TypeAccentHex, Converter={StaticResource HexToBrush}}"
+                                                      StrokeThickness="1.7" Width="12" Height="12" Stretch="Uniform" Margin="0,0,6,0" />
+                                                <TextBlock Text="{Binding TypeLabel}" Foreground="{StaticResource TextMutedBrush}"
+                                                           FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Grid>
+
+                                    <!-- Block Body Content -->
+                                    <Grid Grid.Row="1">
+                                        <!-- 1. TEXT BLOCK -->
+                                        <TextBox Visibility="{Binding IsText, Converter={StaticResource BoolToVis}}"
+                                                 Text="{Binding Content, UpdateSourceTrigger=PropertyChanged}"
+                                                 Style="{StaticResource EditorTextBoxStyle}"
+                                                 Padding="12,10" MinHeight="66" FontSize="13.5"
+                                                 VerticalScrollBarVisibility="Auto" />
+
+                                        <!-- 2. CHECKLIST BLOCK -->
+                                        <ScrollViewer Visibility="{Binding IsChecklist, Converter={StaticResource BoolToVis}}"
+                                                      VerticalScrollBarVisibility="Auto" Padding="12,10">
+                                            <StackPanel>
+                                                <ItemsControl ItemsSource="{Binding ChecklistItems}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Grid Margin="0,0,0,6">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <CheckBox Grid.Column="0" IsChecked="{Binding IsChecked, Mode=TwoWay}" VerticalAlignment="Center" />
+                                                                <TextBox Grid.Column="1" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}"
+                                                                         Style="{StaticResource EditorTextBoxStyle}" AcceptsReturn="False"
+                                                                         FontSize="13" Margin="4,0,6,0" VerticalAlignment="Center"
+                                                                         TextDecorations="{Binding IsChecked, Converter={StaticResource BoolToStrike}}" />
+                                                                <Button Grid.Column="2" Content="×" Style="{StaticResource IconButtonStyle}" Padding="5,1" FontSize="12"
+                                                                        Command="{Binding DataContext.RemoveChecklistItemCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                        CommandParameter="{Binding}" />
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+
+                                                <Button Content="+ Madde Ekle" Style="{StaticResource SecondaryButtonStyle}"
+                                                        HorizontalAlignment="Left" Padding="8,3" FontSize="11.5" Margin="0,4,0,2"
+                                                        Command="{Binding AddChecklistItemCommand}" />
+                                            </StackPanel>
+                                        </ScrollViewer>
+
+                                        <!-- 3. CODE BLOCK -->
+                                        <ctrl:CodeBlockControl Visibility="{Binding IsCode, Converter={StaticResource BoolToVis}}" />
+
+                                        <!-- 4. IMAGE BLOCK -->
+                                        <Grid Visibility="{Binding IsImage, Converter={StaticResource BoolToVis}}" Margin="10,8,10,10">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="*" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+
+                                            <Border Grid.Row="0" CornerRadius="6" ClipToBounds="True" Background="#0F141E" MinHeight="120">
+                                                <Image Source="{Binding ImageSource}" Stretch="Uniform" />
+                                            </Border>
+
+                                            <TextBox Grid.Row="1" Text="{Binding ImageCaption, UpdateSourceTrigger=PropertyChanged}"
+                                                     Style="{StaticResource EditorTextBoxStyle}" AcceptsReturn="False"
+                                                     Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" Margin="2,6,14,0" />
+                                        </Grid>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+
+                            <!-- Right-Edge Resize Handle -->
+                            <Thumb Width="7" HorizontalAlignment="Right" Margin="0,30,0,14" Cursor="SizeWE"
+                                   DragStarted="BlockResizeThumb_DragStarted"
+                                   DragDelta="BlockResizeRight_DragDelta"
+                                   DragCompleted="BlockResizeThumb_DragCompleted"
+                                   ToolTip="Genişliği ayarlamak için sürükle">
+                                <Thumb.Template>
+                                    <ControlTemplate TargetType="Thumb">
+                                        <Border Background="Transparent" />
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+
+                            <!-- Bottom-Edge Resize Handle -->
+                            <Thumb Height="7" VerticalAlignment="Bottom" Margin="8,0,16,0" Cursor="SizeNS"
+                                   DragStarted="BlockResizeThumb_DragStarted"
+                                   DragDelta="BlockResizeBottom_DragDelta"
+                                   DragCompleted="BlockResizeThumb_DragCompleted"
+                                   MouseDoubleClick="BlockResizeResetHeight_DoubleClick"
+                                   ToolTip="Yüksekliği ayarlamak için sürükle (çift tıkla: otomatik yükseklik)">
+                                <Thumb.Template>
+                                    <ControlTemplate TargetType="Thumb">
+                                        <Border Background="Transparent" />
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+
+                            <!-- Bottom-Right Corner Resize Grip -->
+                            <Thumb Width="16" Height="16" HorizontalAlignment="Right" VerticalAlignment="Bottom" Cursor="SizeNWSE"
+                                   DragStarted="BlockResizeThumb_DragStarted"
+                                   DragDelta="BlockResizeCorner_DragDelta"
+                                   DragCompleted="BlockResizeThumb_DragCompleted"
+                                   MouseDoubleClick="BlockResizeResetHeight_DoubleClick"
+                                   ToolTip="Boyutlandırmak için sürükle (çift tıkla: otomatik yükseklik)">
+                                <Thumb.Template>
+                                    <ControlTemplate TargetType="Thumb">
+                                        <Border Background="Transparent" Padding="3">
+                                            <Path Data="M10 2 L2 10 M10 6 L6 10" Stroke="#475569" StrokeThickness="1.5"
+                                                  HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                                        </Border>
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <!-- Bottom Block Insertion Bar -->
+        <Border Grid.Row="2" Background="#161C28" BorderBrush="{StaticResource BorderSubtleBrush}"
+                BorderThickness="0,1,0,0" Padding="20,9">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="Düzenli Diz" Style="{StaticResource SecondaryButtonStyle}" Padding="9,4" FontSize="11.5"
+                            Margin="0,0,12,0" Command="{Binding AutoArrangeBlocksCommand}"
+                            ToolTip="Tüm blokları alt alta düzenli hizala" />
+                    <TextBlock Text="Üst çubuktan sürükle • Kenarlardan boyutlandır • Ctrl + V görsel yapıştır"
+                               Foreground="{StaticResource TextSubtleBrush}" FontSize="11.5" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="+ Metin" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" Padding="10,5" FontSize="12"
+                            Command="{Binding AddTextBlockCommand}" />
+                    <Button Content="+ Yapılacaklar" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" Padding="10,5" FontSize="12"
+                            Command="{Binding AddChecklistBlockCommand}" />
+                    <Button Content="+ Kod Bloğu" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" Padding="10,5" FontSize="12"
+                            Command="{Binding AddCodeBlockCommand}" />
+                    <Button Content="+ Görsel Ekle" Style="{StaticResource SecondaryButtonStyle}" Padding="10,5" FontSize="12"
+                            Command="{Binding AddImageFileCommand}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,0 +1,16 @@
+bin/
+obj/
+publish/
+release/
+.vs/
+*.user
+*.suo
+*.db
+*.db-shm
+*.db-wal
+/Data/
+/Media/
+/Backups/
+drive_token.dat
+settings.json
+src/KisiselAjanda/Services/GoogleOAuthConfig.cs
