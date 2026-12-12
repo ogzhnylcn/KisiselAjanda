@@ -327,6 +327,19 @@ public class AjandaCoreTests : IDisposable
                 Assert.Equal(240, reloaded2d.Blocks[0].BlockHeight);
                 Assert.Equal(4, reloaded2d.Blocks[0].ZIndex);
 
+                // 2b) Drag-and-drop a PDF onto the 2D canvas -> creates BlockType.Pdf at drop coordinates
+                var droppedPdfPath = Path.Combine(_tempDir, "Sunum_Taslagi.pdf");
+                File.WriteAllBytes(droppedPdfPath, "%PDF-1.4\n% test pdf content"u8.ToArray());
+                var addedCount = editedNoteVm.AttachDroppedFiles(new[] { droppedPdfPath }, 360, 220);
+                Assert.Equal(1, addedCount);
+                editedNoteVm.SaveImmediately();
+                var reloadedWithPdf = _repo.GetNoteById(editedNoteVm.NoteId, includeBlocks: true)!;
+                var droppedPdfBlock = reloadedWithPdf.Blocks.Single(b => b.Type == BlockType.Pdf);
+                Assert.Equal("Sunum_Taslagi.pdf", droppedPdfBlock.Content);
+                Assert.Equal(360, droppedPdfBlock.PosX);
+                Assert.Equal(220, droppedPdfBlock.PosY);
+                Assert.StartsWith("Media/pdf_", droppedPdfBlock.ImageRelativePath);
+
                 // Also verify untouched template draft is NOT saved when closed without editing
                 mainVm.CreateNoteFromTemplate(_repo.GetAllTemplates().First());
                 var untouchedTplTab = mainVm.SelectedTab!;
@@ -535,5 +548,117 @@ public class AjandaCoreTests : IDisposable
         Assert.False(sameResult.UpdateInfo!.IsUpdateAvailable);
 
         Assert.Equal(new Version(2, 1, 3), UpdateService.ParseTagVersion("v2.1.3-beta"));
+    }
+
+    [Fact]
+    public void PdfBlock_MediaSaveFts5SearchAndMarkdownExport_WorkEndToEnd()
+    {
+        var media = new MediaService(_paths);
+        var sourcePdf = Path.Combine(_tempDir, "Proje_Sartnamesi.pdf");
+        File.WriteAllBytes(sourcePdf, new byte[2048]);
+
+        var relPath = media.SavePdfFromFile(sourcePdf);
+        Assert.NotNull(relPath);
+        Assert.StartsWith("Media/pdf_", relPath);
+        Assert.EndsWith(".pdf", relPath);
+        Assert.True(File.Exists(_paths.ResolveMediaPath(relPath!)));
+        Assert.Contains("KB", media.GetFormattedFileSize(relPath!));
+
+        var note = _repo.SaveNote(new NoteItem
+        {
+            Title = "PDF Fikir Notu",
+            Blocks = new()
+            {
+                new()
+                {
+                    Type = BlockType.Pdf,
+                    Content = "Proje_Sartnamesi.pdf",
+                    ImageRelativePath = relPath,
+                    ImageCaption = "Mimari diyagram özeti",
+                    PosX = 420,
+                    PosY = 180,
+                    BlockWidth = 360,
+                    BlockHeight = 155
+                }
+            }
+        });
+
+        var reloaded = _repo.GetNoteById(note.Id, includeBlocks: true)!;
+        Assert.Single(reloaded.Blocks);
+        Assert.Equal(BlockType.Pdf, reloaded.Blocks[0].Type);
+        Assert.Equal("Proje_Sartnamesi.pdf", reloaded.Blocks[0].Content);
+        Assert.Equal(relPath, reloaded.Blocks[0].ImageRelativePath);
+        Assert.Equal(420, reloaded.Blocks[0].PosX);
+
+        // FTS5 search hits both filename and caption
+        Assert.Contains(_repo.SearchAll("Proje_Sartnamesi"), r => r.EntityType == "Note" && r.Id == note.Id);
+        Assert.Contains(_repo.SearchAll("Mimari diyagram"), r => r.EntityType == "Note" && r.Id == note.Id);
+
+        // Markdown export includes PDF entry
+        var md = MarkdownExportService.ExportNoteToMarkdown(reloaded, "Fikirler");
+        Assert.Contains("Proje_Sartnamesi.pdf", md);
+        Assert.Contains(relPath, md);
+        Assert.Contains("Mimari diyagram özeti", md);
+    }
+
+    [Fact]
+    public void Payments_CustomBillingCycleStartDay_CalculatesPeriodAndTotalsAccurately()
+    {
+        // Range math checks
+        Assert.Equal((new DateTime(2026, 12, 1), new DateTime(2026, 12, 31)),
+            AjandaRepository.GetPaymentCycleRange(new DateTime(2026, 12, 15), 1));
+        Assert.Equal((new DateTime(2026, 12, 10), new DateTime(2027, 1, 9)),
+            AjandaRepository.GetPaymentCycleRange(new DateTime(2026, 12, 12), 10));
+        Assert.Equal((new DateTime(2026, 12, 10), new DateTime(2027, 1, 9)),
+            AjandaRepository.GetPaymentCycleRange(new DateTime(2027, 1, 5), 10));
+        Assert.Equal((new DateTime(2027, 1, 10), new DateTime(2027, 2, 9)),
+            AjandaRepository.GetPaymentCycleRange(new DateTime(2027, 1, 10), 10));
+
+        // Monthly payment due Dec 15 (300 TL) + one-time due Jan 8 (250 TL) + future payment due Jan 12 (600 TL)
+        var monthly = _repo.SavePayment(new PaymentItem
+        {
+            Title = "İnternet",
+            Amount = 300,
+            DueDate = new DateTime(2026, 12, 15),
+            Recurrence = RecurrenceType.Monthly
+        });
+        _repo.SavePayment(new PaymentItem
+        {
+            Title = "Yurt Aidatı",
+            Amount = 250,
+            DueDate = new DateTime(2027, 1, 8),
+            Recurrence = RecurrenceType.OneTime
+        });
+        _repo.SavePayment(new PaymentItem
+        {
+            Title = "Sonraki Dönem Faturası",
+            Amount = 600,
+            DueDate = new DateTime(2027, 1, 12),
+            Recurrence = RecurrenceType.Monthly
+        });
+
+        // On Dec 12 with 10th-to-10th cycle (Dec 10 – Jan 9): 300 + 250 = 550 (excludes Jan 12's 600)
+        var (beforePayTotal, beforePayRem) = _repo.GetCurrentMonthPaymentTotals(10, new DateTime(2026, 12, 12));
+        Assert.Equal(550, beforePayTotal);
+        Assert.Equal(550, beforePayRem);
+
+        // Same cycle on Jan 5 (before the 10th reset)
+        var (jan5Total, jan5Rem) = _repo.GetCurrentMonthPaymentTotals(10, new DateTime(2027, 1, 5));
+        Assert.Equal(550, jan5Total);
+        Assert.Equal(550, jan5Rem);
+
+        // Mark Dec 15 monthly payment paid -> advances due date to Jan 15 (next cycle!)
+        _repo.MarkPaymentPaid(monthly.Id);
+
+        // In Dec 10 – Jan 9 cycle: total still 550 (300 paid + 250 remaining), remaining drops to 250
+        var (afterPayTotal, afterPayRem) = _repo.GetCurrentMonthPaymentTotals(10, new DateTime(2026, 12, 20));
+        Assert.Equal(550, afterPayTotal);
+        Assert.Equal(250, afterPayRem);
+
+        // On Jan 10 (new cycle Jan 10 – Feb 9): Dec 15 paid history resets!
+        // Remaining includes Jan 8 unpaid (250) + Jan 12 (600) + Jan 15 next month internet (300) = 1150
+        var (nextCycleTotal, nextCycleRem) = _repo.GetCurrentMonthPaymentTotals(10, new DateTime(2027, 1, 10));
+        Assert.Equal(1150, nextCycleTotal);
+        Assert.Equal(1150, nextCycleRem);
     }
 }

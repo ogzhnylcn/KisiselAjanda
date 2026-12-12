@@ -204,6 +204,37 @@ public class SettingsViewModel : ObservableObject
             _settings = _settingsStore.Load();
             SyncMessage = res.StatusMessage;
             NotifyDriveProps();
+
+            if (res.Success && res.CloudBackupFound)
+            {
+                var mediaHint = res.CloudMediaCount > 0 ? $" ve {res.CloudMediaCount} görsel/PDF dosyası" : "";
+                var choice = System.Windows.MessageBox.Show(
+                    $"Google Drive hesabında mevcut bir yedek bulundu (veritabanı, ayarlar{mediaHint}).\n\n" +
+                    "• EVET: Buluttaki yedeği bu bilgisayara geri yükle (yeni kurulum/format sonrası önerilir).\n" +
+                    "• HAYIR: Bu bilgisayardaki mevcut verileri koru ve buluta yükle.",
+                    "Google Drive'da Mevcut Yedek Bulundu",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+
+                if (choice == MessageBoxResult.Yes)
+                {
+                    SyncMessage = "Buluttaki yedek (notlar, ayarlar, görseller ve PDF'ler) indiriliyor...";
+                    var restoreRes = await _syncService.RestoreFromCloudAsync();
+                    _settings = _settingsStore.Load();
+                    SyncMessage = restoreRes.StatusMessage;
+                    if (restoreRes.Success) _onCloudRestored();
+                    RefreshBackups();
+                }
+                else
+                {
+                    SyncMessage = "Bu bilgisayardaki veriler Google Drive'a yedekleniyor...";
+                    var syncRes = await _syncService.SyncNowAsync();
+                    _settings = _settingsStore.Load();
+                    SyncMessage = syncRes.StatusMessage;
+                }
+
+                NotifyDriveProps();
+            }
         }
         finally
         {

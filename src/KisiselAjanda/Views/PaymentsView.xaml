@@ -15,17 +15,39 @@
                 </StackPanel>
             </DockPanel>
 
+            <!-- Billing Cycle Configuration Bar -->
+            <Border Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource BorderCardBrush}"
+                    BorderThickness="1" CornerRadius="8" Padding="14,9" Margin="0,0,0,14">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Aktif Dönem: " Foreground="{StaticResource TextMutedBrush}" FontSize="12" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding CurrentCycleLabel}" Foreground="{StaticResource AccentAmberBrush}"
+                                   FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Dönem Sıfırlama Günü:" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12.5"
+                                   FontWeight="Medium" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <TextBlock Text="Her ayın" Foreground="{StaticResource TextMutedBrush}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <ComboBox Style="{StaticResource DarkComboBoxStyle}" Width="66" Padding="8,4"
+                                  ItemsSource="{Binding CycleDayOptions}" SelectedItem="{Binding PaymentCycleStartDay, Mode=TwoWay}" />
+                        <TextBlock Text=". günü (ör. maaş/harçlık günü)" Foreground="{StaticResource TextMutedBrush}"
+                                   FontSize="12" VerticalAlignment="Center" Margin="6,0,0,0" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
             <!-- Summary Cards -->
             <UniformGrid Columns="4" Margin="0,0,0,18">
                 <Border Style="{StaticResource CardBorderStyle}" Padding="14" Margin="0,0,10,0">
                     <StackPanel>
-                        <TextBlock Text="Bu Ay Toplam" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" />
+                        <TextBlock Text="Bu Dönem Toplam" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" />
                         <TextBlock Text="{Binding MonthTotalText}" Foreground="{StaticResource AccentAmberBrush}" FontSize="20" FontWeight="Bold" Margin="0,4,0,0" />
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource CardBorderStyle}" Padding="14" Margin="0,0,10,0">
                     <StackPanel>
-                        <TextBlock Text="Bu Ay Kalan" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" />
+                        <TextBlock Text="Bu Dönem Kalan" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" />
                         <TextBlock Text="{Binding MonthRemainingText}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="20" FontWeight="Bold" Margin="0,4,0,0" />
                     </StackPanel>
                 </Border>

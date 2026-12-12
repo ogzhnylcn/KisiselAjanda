@@ -1,6 +1,11 @@
 namespace KisiselAjanda.Services;
 
-public record SyncResult(bool Success, string StatusMessage, DateTime? SyncedAt = null);
+public record SyncResult(
+    bool Success,
+    string StatusMessage,
+    DateTime? SyncedAt = null,
+    bool CloudBackupFound = false,
+    int CloudMediaCount = 0);
 
 public interface ISyncService
 {

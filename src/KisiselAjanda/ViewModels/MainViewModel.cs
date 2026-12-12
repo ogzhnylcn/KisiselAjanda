@@ -203,7 +203,8 @@ public class MainViewModel : ObservableObject
             CreateNoteFromTemplate,
             OpenPaymentsTab,
             () => ShowPaymentDialog(null),
-            ShowTemplateDialog);
+            ShowTemplateDialog,
+            _settingsStore);
 
         var dashTab = new TabItemViewModel
         {
@@ -595,7 +596,7 @@ public class MainViewModel : ObservableObject
         var existing = Tabs.FirstOrDefault(t => t.TabKey == "payments");
         if (existing != null) { SelectedTab = existing; return; }
 
-        var vm = new PaymentsViewModel(_repo, () => ShowPaymentDialog(null), p => ShowPaymentDialog(p));
+        var vm = new PaymentsViewModel(_repo, () => ShowPaymentDialog(null), p => ShowPaymentDialog(p), _settingsStore, () => DashboardVm.Refresh());
         var tab = new TabItemViewModel
         {
             TabKey = "payments",

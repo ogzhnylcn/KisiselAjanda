@@ -51,6 +51,37 @@ public partial class NoteEditorView : System.Windows.Controls.UserControl
         EditorVm?.UpdateViewportSize(CanvasScrollViewer.ViewportWidth, CanvasScrollViewer.ViewportHeight);
     }
 
+    private void CanvasScrollViewer_DragOver(object sender, System.Windows.DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(System.Windows.DataFormats.FileDrop))
+        {
+            e.Effects = System.Windows.DragDropEffects.Copy;
+            e.Handled = true;
+        }
+    }
+
+    private void CanvasScrollViewer_Drop(object sender, System.Windows.DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(System.Windows.DataFormats.FileDrop)) return;
+        if (e.Data.GetData(System.Windows.DataFormats.FileDrop) is string[] files && files.Length > 0 && EditorVm != null)
+        {
+            var pos = e.GetPosition(CanvasScrollViewer);
+            var canvasX = pos.X + CanvasScrollViewer.HorizontalOffset;
+            var canvasY = pos.Y + CanvasScrollViewer.VerticalOffset;
+            EditorVm.AttachDroppedFiles(files, canvasX, canvasY);
+            e.Handled = true;
+        }
+    }
+
+    private void PdfCard_DoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2 && sender is FrameworkElement fe && fe.DataContext is NoteBlockViewModel block)
+        {
+            block.OpenPdfCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
     private void BlockMoveThumb_DragDelta(object sender, DragDeltaEventArgs e)
     {
         if (sender is FrameworkElement fe && fe.DataContext is NoteBlockViewModel block)

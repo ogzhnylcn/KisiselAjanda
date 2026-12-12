@@ -22,6 +22,7 @@ public class DashboardViewModel : ObservableObject
 {
     private static readonly CultureInfo TrCulture = new("tr-TR");
     private readonly AjandaRepository _repo;
+    private readonly SettingsStore? _settingsStore;
     private readonly Action<string, bool> _openItemCallback;
     private readonly Action<NoteTemplate> _useTemplateCallback;
     private readonly Action _openPaymentsCallback;
@@ -67,9 +68,11 @@ public class DashboardViewModel : ObservableObject
         Action<NoteTemplate> useTemplateCallback,
         Action openPaymentsCallback,
         Action addPaymentCallback,
-        Action addTemplateCallback)
+        Action addTemplateCallback,
+        SettingsStore? settingsStore = null)
     {
         _repo = repo;
+        _settingsStore = settingsStore;
         _openItemCallback = openItemCallback;
         _useTemplateCallback = useTemplateCallback;
         _openPaymentsCallback = openPaymentsCallback;
@@ -208,10 +211,20 @@ public class DashboardViewModel : ObservableObject
         UpcomingPayments.Clear();
         foreach (var p in unpaidPayments.Take(5)) UpcomingPayments.Add(p);
 
-        var (monthTotal, monthRemaining) = _repo.GetCurrentMonthPaymentTotals();
-        var monthName = TrCulture.DateTimeFormat.GetMonthName(today.Month);
-        monthName = char.ToUpper(monthName[0], TrCulture) + monthName[1..];
-        MonthlyTotalText = $"{monthName} Toplam Ödeme: {monthTotal:N0} TL";
+        var cycleDay = _settingsStore != null ? Math.Clamp(_settingsStore.Load().PaymentCycleStartDay, 1, 28) : 1;
+        var (cycleStart, cycleEnd) = AjandaRepository.GetPaymentCycleRange(today, cycleDay);
+        var (monthTotal, monthRemaining) = _repo.GetCurrentMonthPaymentTotals(cycleDay, today);
+        string periodPrefix;
+        if (cycleDay == 1)
+        {
+            var monthName = TrCulture.DateTimeFormat.GetMonthName(today.Month);
+            periodPrefix = char.ToUpper(monthName[0], TrCulture) + monthName[1..];
+        }
+        else
+        {
+            periodPrefix = $"{cycleStart.ToString("d MMM", TrCulture)} – {cycleEnd.ToString("d MMM", TrCulture)}";
+        }
+        MonthlyTotalText = $"{periodPrefix} Toplam Ödeme: {monthTotal:N0} TL";
         MonthlyRemainingHint = monthRemaining != monthTotal
             ? $"Kalan: {monthRemaining:N0} TL"
             : string.Empty;

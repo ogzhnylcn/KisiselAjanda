@@ -671,22 +671,40 @@ public class AjandaRepository
         return list;
     }
 
-    public (decimal TotalForMonth, decimal RemainingForMonth) GetCurrentMonthPaymentTotals()
+    public static (DateTime Start, DateTime End) GetPaymentCycleRange(DateTime referenceDate, int cycleStartDay)
     {
-        var today = DateTime.Today;
-        var monthStart = new DateTime(today.Year, today.Month, 1);
-        var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+        int day = Math.Clamp(cycleStartDay, 1, 28);
+        var refDate = referenceDate.Date;
+
+        if (day == 1)
+        {
+            var start = new DateTime(refDate.Year, refDate.Month, 1);
+            return (start, start.AddMonths(1).AddDays(-1));
+        }
+
+        var cycleStart = refDate.Day >= day
+            ? new DateTime(refDate.Year, refDate.Month, day)
+            : new DateTime(refDate.Year, refDate.Month, day).AddMonths(-1);
+        var cycleEnd = cycleStart.AddMonths(1).AddDays(-1);
+        return (cycleStart, cycleEnd);
+    }
+
+    public (decimal TotalForMonth, decimal RemainingForMonth) GetCurrentMonthPaymentTotals(
+        int cycleStartDay = 1,
+        DateTime? referenceDate = null)
+    {
+        var (periodStart, periodEnd) = GetPaymentCycleRange(referenceDate ?? DateTime.Today, cycleStartDay);
 
         var payments = GetAllPayments(includeDeleted: false);
         var remaining = payments
-            .Where(p => !p.IsPaid && p.DueDate.Date <= monthEnd)
+            .Where(p => !p.IsPaid && p.DueDate.Date <= periodEnd)
             .Sum(p => p.Amount);
 
-        var paidThisMonth = GetPaymentHistory(200)
-            .Where(h => h.DueDateForPeriod.Date >= monthStart && h.DueDateForPeriod.Date <= monthEnd)
+        var paidInPeriod = GetPaymentHistory(200)
+            .Where(h => h.DueDateForPeriod.Date >= periodStart && h.DueDateForPeriod.Date <= periodEnd)
             .Sum(h => h.Amount);
 
-        return (remaining + paidThisMonth, remaining);
+        return (remaining + paidInPeriod, remaining);
     }
 
     #endregion

@@ -152,7 +152,26 @@ public class GoogleDriveSyncService : ISyncService
         settings.GoogleDriveEnabled = true;
         _settingsStore.Save(settings);
 
-        // Immediately run first backup sync so cloud is up-to-date right away
+        // Safety check: does a cloud backup ALREADY exist in appDataFolder?
+        // If yes, DO NOT overwrite it blindly (protects fresh installs / formatted PCs!).
+        try
+        {
+            var existingRemote = await ListAppDataFilesAsync(_token.AccessToken, ct);
+            if (existingRemote.ContainsKey("ajanda.db"))
+            {
+                var cloudMediaCount = existingRemote.Keys.Count(k => k.StartsWith("media_", StringComparison.OrdinalIgnoreCase));
+                UpdateStatus("Google Drive Bağlı (Yedek Bulundu)");
+                return new SyncResult(
+                    true,
+                    $"Bağlandı ({settings.GoogleAccountEmail}) — Bulutta mevcut yedek bulundu ({cloudMediaCount} görsel/PDF).",
+                    DateTime.Now,
+                    CloudBackupFound: true,
+                    CloudMediaCount: cloudMediaCount);
+            }
+        }
+        catch { }
+
+        // No cloud backup yet -> run first backup sync automatically
         var initialSync = await SyncNowAsync(ct);
         if (initialSync.Success)
         {
@@ -214,11 +233,14 @@ public class GoogleDriveSyncService : ISyncService
                 await UpsertAppDataFileAsync(accessToken, existingRemote, "settings.json", _paths.SettingsPath, "application/json", ct);
             }
 
-            // 3. Upload any missing Media/ files
+            // 3. Upload any missing Media/ files (images AND PDFs)
             int uploadedMedia = 0;
+            int totalLocalMedia = 0;
             if (Directory.Exists(_paths.MediaDirectory))
             {
-                foreach (var file in Directory.GetFiles(_paths.MediaDirectory))
+                var localMediaFiles = Directory.GetFiles(_paths.MediaDirectory);
+                totalLocalMedia = localMediaFiles.Length;
+                foreach (var file in localMediaFiles)
                 {
                     var remoteName = "media_" + Path.GetFileName(file);
                     if (!existingRemote.ContainsKey(remoteName))
@@ -235,8 +257,13 @@ public class GoogleDriveSyncService : ISyncService
             _settingsStore.Save(settings);
 
             UpdateStatus("Google Drive Güncel");
-            var mediaNote = uploadedMedia > 0 ? $" (+{uploadedMedia} yeni görsel)" : "";
-            return new SyncResult(true, $"Google Drive ile senkronize edildi ({now:HH:mm}){mediaNote} ✓", now);
+            var newNote = uploadedMedia > 0 ? $" (+{uploadedMedia} yeni dosya)" : "";
+            return new SyncResult(
+                true,
+                $"Google Drive ile senkronize edildi ({now:HH:mm}) • Veritabanı + Ayarlar + {totalLocalMedia} görsel/PDF{newNote} ✓",
+                now,
+                CloudBackupFound: true,
+                CloudMediaCount: totalLocalMedia);
         }
         catch (HttpRequestException)
         {
@@ -272,7 +299,7 @@ public class GoogleDriveSyncService : ISyncService
             await DownloadAppDataFileAsync(accessToken, dbFileId, tempDb, ct);
 
             int downloadedMedia = 0;
-            foreach (var kv in remoteFiles.Where(k => k.Key.StartsWith("media_")))
+            foreach (var kv in remoteFiles.Where(k => k.Key.StartsWith("media_", StringComparison.OrdinalIgnoreCase)))
             {
                 var localName = kv.Key["media_".Length..];
                 var localPath = Path.Combine(_paths.MediaDirectory, localName);
@@ -283,12 +310,42 @@ public class GoogleDriveSyncService : ISyncService
                 }
             }
 
+            // Also merge backed-up user settings (payment cycle day, notifications, etc.)
+            if (remoteFiles.TryGetValue("settings.json", out var settingsFileId))
+            {
+                try
+                {
+                    var tempSettingsPath = Path.Combine(_paths.BackupsDirectory, $"cloud_settings_{DateTime.Now:yyyyMMddHHmmss}.json");
+                    await DownloadAppDataFileAsync(accessToken, settingsFileId, tempSettingsPath, ct);
+                    var remoteJson = await File.ReadAllTextAsync(tempSettingsPath, ct);
+                    var remoteSettings = JsonSerializer.Deserialize<AppSettings>(remoteJson, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                    try { File.Delete(tempSettingsPath); } catch { }
+
+                    if (remoteSettings != null)
+                    {
+                        var localSettings = _settingsStore.Load();
+                        localSettings.PaymentCycleStartDay = Math.Clamp(remoteSettings.PaymentCycleStartDay, 1, 28);
+                        localSettings.PaymentReminderDaysBefore = remoteSettings.PaymentReminderDaysBefore;
+                        localSettings.CurrencySymbol = string.IsNullOrWhiteSpace(remoteSettings.CurrencySymbol) ? "TL" : remoteSettings.CurrencySymbol;
+                        localSettings.EnableNotifications = remoteSettings.EnableNotifications;
+                        localSettings.MinimizeToTrayOnClose = remoteSettings.MinimizeToTrayOnClose;
+                        localSettings.AutoLocalBackupEnabled = remoteSettings.AutoLocalBackupEnabled;
+                        localSettings.LocalBackupRetentionDays = remoteSettings.LocalBackupRetentionDays;
+                        localSettings.TreeSortMode = remoteSettings.TreeSortMode;
+                        localSettings.HasSeededInitialData = true;
+                        localSettings.LastSyncAt = DateTime.Now;
+                        _settingsStore.Save(localSettings);
+                    }
+                }
+                catch { }
+            }
+
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             File.Copy(tempDb, _paths.DatabasePath, overwrite: true);
             try { File.Delete(tempDb); } catch { }
 
             UpdateStatus("Google Drive Güncel");
-            var mediaNote = downloadedMedia > 0 ? $" (+{downloadedMedia} görsel indirildi)" : "";
+            var mediaNote = downloadedMedia > 0 ? $" (+{downloadedMedia} görsel/PDF indirildi)" : "";
             return new SyncResult(true, $"Bulut yedeği başarıyla geri yüklendi{mediaNote} ✓", DateTime.Now);
         }
         catch (Exception ex)

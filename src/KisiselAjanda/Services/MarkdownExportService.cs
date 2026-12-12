@@ -57,6 +57,14 @@ public static class MarkdownExportService
                     sb.AppendLine($"![{alt}]({block.ImageRelativePath})");
                     sb.AppendLine();
                     break;
+
+                case BlockType.Pdf:
+                    var pdfLabel = string.IsNullOrWhiteSpace(block.Content) ? "PDF Belgesi" : block.Content;
+                    sb.AppendLine($"[📄 {pdfLabel}]({block.ImageRelativePath})");
+                    if (!string.IsNullOrWhiteSpace(block.ImageCaption))
+                        sb.AppendLine($"> {block.ImageCaption}");
+                    sb.AppendLine();
+                    break;
             }
         }
 

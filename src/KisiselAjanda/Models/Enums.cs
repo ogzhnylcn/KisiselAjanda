@@ -16,7 +16,8 @@ public enum BlockType
     Text = 0,
     Checklist = 1,
     Code = 2,
-    Image = 3
+    Image = 3,
+    Pdf = 4
 }
 
 public enum RecurrenceType

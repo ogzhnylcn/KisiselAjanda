@@ -69,6 +69,7 @@ public class NoteBlockViewModel : ObservableObject
     public bool IsChecklist => Type == BlockType.Checklist;
     public bool IsCode => Type == BlockType.Code;
     public bool IsImage => Type == BlockType.Image;
+    public bool IsPdf => Type == BlockType.Pdf;
 
     public string TypeLabel => Type switch
     {
@@ -76,6 +77,7 @@ public class NoteBlockViewModel : ObservableObject
         BlockType.Checklist => "Yapılacaklar",
         BlockType.Code => "Kod Bloğu",
         BlockType.Image => "Görsel",
+        BlockType.Pdf => "PDF Belgesi",
         _ => "Blok"
     };
 
@@ -85,6 +87,7 @@ public class NoteBlockViewModel : ObservableObject
         BlockType.Checklist => "check-square",
         BlockType.Code => "code",
         BlockType.Image => "image",
+        BlockType.Pdf => "file-pdf",
         _ => "file-text"
     };
 
@@ -94,6 +97,7 @@ public class NoteBlockViewModel : ObservableObject
         BlockType.Checklist => "#34D399",
         BlockType.Code => "#38BDF8",
         BlockType.Image => "#F59E0B",
+        BlockType.Pdf => "#F87171",
         _ => "#94A3B8"
     };
 
@@ -198,10 +202,14 @@ public class NoteBlockViewModel : ObservableObject
         }
     }
 
+    public string PdfFileSizeText => Type == BlockType.Pdf ? _media.GetFormattedFileSize(ImageRelativePath) : string.Empty;
+
     public ICommand AddChecklistItemCommand { get; }
     public ICommand RemoveChecklistItemCommand { get; }
     public ICommand DeleteBlockCommand { get; }
     public ICommand OpenImageExternalCommand { get; }
+    public ICommand OpenPdfCommand { get; }
+    public ICommand ShowPdfInFolderCommand { get; }
 
     public NoteBlockViewModel(
         NoteBlock model,
@@ -277,12 +285,29 @@ public class NoteBlockViewModel : ObservableObject
                 Process.Start(new ProcessStartInfo(full) { UseShellExecute = true });
             }
         });
+        OpenPdfCommand = new RelayCommand(() =>
+        {
+            var full = paths.ResolveMediaPath(ImageRelativePath);
+            if (!string.IsNullOrEmpty(full) && File.Exists(full))
+            {
+                Process.Start(new ProcessStartInfo(full) { UseShellExecute = true });
+            }
+        });
+        ShowPdfInFolderCommand = new RelayCommand(() =>
+        {
+            var full = paths.ResolveMediaPath(ImageRelativePath);
+            if (!string.IsNullOrEmpty(full) && File.Exists(full))
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{full}\"") { UseShellExecute = true });
+            }
+        });
     }
 
     public static double GetDefaultWidth(BlockType type) => type switch
     {
         BlockType.Checklist => 380,
         BlockType.Image => 420,
+        BlockType.Pdf => 360,
         BlockType.Code => 560,
         _ => 520
     };
@@ -290,6 +315,7 @@ public class NoteBlockViewModel : ObservableObject
     public double EstimateHeight() => BlockHeight > 0 ? BlockHeight : Type switch
     {
         BlockType.Image => 300,
+        BlockType.Pdf => 155,
         BlockType.Code => 210,
         BlockType.Checklist => 130 + ChecklistItems.Count * 28,
         _ => 150
@@ -362,6 +388,7 @@ public class NoteEditorViewModel : ObservableObject
     public ICommand AddChecklistBlockCommand { get; }
     public ICommand AddCodeBlockCommand { get; }
     public ICommand AddImageFileCommand { get; }
+    public ICommand AddPdfFileCommand { get; }
     public ICommand AutoArrangeBlocksCommand { get; }
     public ICommand ExportMarkdownCommand { get; }
     public ICommand DeleteNoteCommand { get; }
@@ -406,6 +433,7 @@ public class NoteEditorViewModel : ObservableObject
             Content = ""
         }));
         AddImageFileCommand = new RelayCommand(AddImageFromFile);
+        AddPdfFileCommand = new RelayCommand(AddPdfFromFile);
         AutoArrangeBlocksCommand = new RelayCommand(AutoArrangeBlocks);
         ExportMarkdownCommand = new RelayCommand(ExportMarkdown);
         DeleteNoteCommand = new RelayCommand(MoveNoteToTrash);
@@ -730,6 +758,105 @@ public class NoteEditorViewModel : ObservableObject
         });
         _statusChanged("Görsel Media/ klasörüne kaydedildi ✓");
         return true;
+    }
+
+    private static readonly HashSet<string> SupportedImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif"
+    };
+
+    public int AttachDroppedFiles(IEnumerable<string> filePaths, double dropX, double dropY)
+    {
+        int added = 0;
+        double offsetX = Math.Max(4, dropX);
+        double offsetY = Math.Max(4, dropY);
+
+        foreach (var path in filePaths)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) continue;
+            var ext = Path.GetExtension(path);
+
+            if (ext.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+            {
+                var relPath = _media.SavePdfFromFile(path);
+                if (!string.IsNullOrEmpty(relPath))
+                {
+                    AddBlockAtPosition(new NoteBlock
+                    {
+                        Type = BlockType.Pdf,
+                        Content = Path.GetFileName(path),
+                        ImageRelativePath = relPath,
+                        ImageCaption = ""
+                    }, offsetX, offsetY);
+                    offsetX += 24;
+                    offsetY += 24;
+                    added++;
+                }
+            }
+            else if (SupportedImageExtensions.Contains(ext))
+            {
+                var relPath = _media.SaveImageFromFile(path);
+                if (!string.IsNullOrEmpty(relPath))
+                {
+                    AddBlockAtPosition(new NoteBlock
+                    {
+                        Type = BlockType.Image,
+                        ImageRelativePath = relPath,
+                        ImageCaption = Path.GetFileNameWithoutExtension(path)
+                    }, offsetX, offsetY);
+                    offsetX += 24;
+                    offsetY += 24;
+                    added++;
+                }
+            }
+        }
+
+        if (added > 0)
+            _statusChanged(added == 1 ? "Dosya Media/ klasörüne eklendi ✓" : $"{added} dosya Media/ klasörüne eklendi ✓");
+
+        return added;
+    }
+
+    private void AddBlockAtPosition(NoteBlock block, double posX, double posY)
+    {
+        block.PosX = Math.Max(4, Math.Round(posX / 4.0) * 4.0);
+        block.PosY = Math.Max(4, Math.Round(posY / 4.0) * 4.0);
+        block.BlockWidth = NoteBlockViewModel.GetDefaultWidth(block.Type);
+        block.ZIndex = (Blocks.Count > 0 ? Blocks.Max(b => b.ZIndex) : 0) + 1;
+
+        Blocks.Add(WrapBlock(block));
+        _hasUserModifiedDraft = true;
+        _isDraft = false;
+        UpdateCanvasBounds();
+        SaveImmediately();
+    }
+
+    private void AddPdfFromFile()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "PDF Belgesi Seç",
+            Filter = "PDF Dosyaları (*.pdf)|*.pdf",
+            Multiselect = true
+        };
+        if (dlg.ShowDialog() == true)
+        {
+            foreach (var file in dlg.FileNames)
+            {
+                var relPath = _media.SavePdfFromFile(file);
+                if (!string.IsNullOrEmpty(relPath))
+                {
+                    AddBlockAtNextSpot(new NoteBlock
+                    {
+                        Type = BlockType.Pdf,
+                        Content = Path.GetFileName(file),
+                        ImageRelativePath = relPath,
+                        ImageCaption = ""
+                    });
+                }
+            }
+            _statusChanged("PDF Media/ klasörüne kaydedildi ✓");
+        }
     }
 
     private void AddImageFromFile()

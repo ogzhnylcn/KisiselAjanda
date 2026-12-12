@@ -67,6 +67,7 @@ public static class IconCatalog
 
         // Eğitim & Not
         new("file-text", "Not", "Eğitim & Not", "M14 2 H6 A2 2 0 0 0 4 4 V20 A2 2 0 0 0 6 22 H18 A2 2 0 0 0 20 20 V8 Z M14 2 V8 H20 M8 13 H16 M8 17 H14"),
+        new("file-pdf", "PDF Belgesi", "Eğitim & Not", "M14 2 H6 A2 2 0 0 0 4 4 V20 A2 2 0 0 0 6 22 H18 A2 2 0 0 0 20 20 V8 Z M14 2 V8 H20 M8 14 H16 M8 18 H12"),
         new("book-open", "Kitap / Doküman", "Eğitim & Not", "M2 4 H9 A3 3 0 0 1 12 7 V20 A2 2 0 0 0 10 18 H2 Z M22 4 H15 A3 3 0 0 0 12 7 V20 A2 2 0 0 1 14 18 H22 Z"),
         new("bookmark", "Yer İmi", "Eğitim & Not", "M6 3 H18 V21 L12 16 L6 21 Z"),
         new("check-square", "Görev Listesi", "Eğitim & Not", "M4 4 H20 V20 H4 Z M8 12 L11 15 L16 9"),

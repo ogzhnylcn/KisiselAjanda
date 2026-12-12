@@ -82,6 +82,7 @@ public class AppSettings
     public bool StartMinimizedToTray { get; set; }
     public bool EnableNotifications { get; set; } = true;
     public int PaymentReminderDaysBefore { get; set; } = 3;
+    public int PaymentCycleStartDay { get; set; } = 1;
     public bool AutoLocalBackupEnabled { get; set; } = true;
     public int LocalBackupRetentionDays { get; set; } = 7;
     public bool SidebarVisible { get; set; } = true;
