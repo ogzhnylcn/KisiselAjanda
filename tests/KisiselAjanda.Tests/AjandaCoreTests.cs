@@ -400,6 +400,14 @@ public class AjandaCoreTests : IDisposable
                 _repo.MoveNote(remainingNote.Id, firstCat.Id);
                 Assert.DoesNotContain(mainVm.CategoryTree, n => n.IsVirtualGroup);
 
+                // Add a subcategory under firstCat and verify sidebar child count badge values
+                _repo.SaveCategory(new CategoryItem { Name = "Alt Proje", ParentId = firstCat.Id });
+                var firstCatNode = mainVm.CategoryTree.Single(n => n.Id == firstCat.Id);
+                Assert.Equal(2, firstCatNode.ChildCount);
+                Assert.Equal(1, firstCatNode.SubCategoryCount);
+                Assert.Equal(1, firstCatNode.NoteCount);
+                Assert.Equal("1 alt kategori, 1 not", firstCatNode.ChildCountTooltip);
+
                 // Verify Chrome tab close & Ctrl+Shift+T reopen
                 mainVm.OpenNoteTab(remainingNote.Id);
                 var noteTab = mainVm.Tabs.First(t => t.TabKey == $"note:{remainingNote.Id}");

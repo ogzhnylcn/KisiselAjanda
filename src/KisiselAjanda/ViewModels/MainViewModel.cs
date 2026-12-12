@@ -398,12 +398,14 @@ public class MainViewModel : ObservableObject
 
             if (catsByParent.TryGetValue(c.Id, out var subCats))
             {
+                node.SubCategoryCount = subCats.Count;
                 foreach (var sc in OrderCats(subCats))
                     node.Children.Add(BuildCatNode(sc, depth + 1));
             }
 
             if (notesByCat.TryGetValue(c.Id, out var catNotes))
             {
+                node.NoteCount = catNotes.Count;
                 foreach (var n in OrderNotes(catNotes))
                 {
                     node.Children.Add(new TreeNodeViewModel
@@ -444,10 +446,11 @@ public class MainViewModel : ObservableObject
                 IsCategory = true,
                 IsVirtualGroup = true,
                 Depth = 1,
-                Title = $"Kategorize Edilmemiş ({rootNotes.Count})",
+                Title = "Kategorize Edilmemiş",
                 IconKey = "package",
                 ColorHex = "#94A3B8",
-                IsExpanded = _expandedCategoryIds.Contains(UncategorizedVirtualId)
+                IsExpanded = _expandedCategoryIds.Contains(UncategorizedVirtualId),
+                NoteCount = rootNotes.Count
             };
 
             foreach (var n in OrderNotes(rootNotes))

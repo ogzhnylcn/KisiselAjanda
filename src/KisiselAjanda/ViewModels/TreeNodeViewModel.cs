@@ -84,6 +84,22 @@ public class TreeNodeViewModel : ObservableObject
 
     public bool CanAddSubCategory => IsCategory && !IsVirtualGroup && Depth < 4;
 
+    public int SubCategoryCount { get; set; }
+    public int NoteCount { get; set; }
+    public int ChildCount => Children.Count;
+
+    public string ChildCountTooltip
+    {
+        get
+        {
+            if (IsVirtualGroup) return $"{NoteCount} kategorisiz not";
+            if (SubCategoryCount > 0 && NoteCount > 0) return $"{SubCategoryCount} alt kategori, {NoteCount} not";
+            if (SubCategoryCount > 0) return $"{SubCategoryCount} alt kategori";
+            if (NoteCount > 0) return $"{NoteCount} not";
+            return "Boş kategori";
+        }
+    }
+
     public ObservableCollection<TreeNodeViewModel> Children { get; } = new();
 }
 
