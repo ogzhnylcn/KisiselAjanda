@@ -43,14 +43,44 @@ jobs:
           dotnet-version: '11.0.x'
           dotnet-quality: 'ga'
 
-      - name: Inject Google OAuth Config from GitHub Secrets
+      - name: Inject and Verify Google OAuth Config from GitHub Secrets
         shell: pwsh
         env:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: |
-          $cid = if ($env:GOOGLE_CLIENT_ID) { $env:GOOGLE_CLIENT_ID } else { "" }
-          $sec = if ($env:GOOGLE_CLIENT_SECRET) { $env:GOOGLE_CLIENT_SECRET } else { "" }
+          $cid = ($env:GOOGLE_CLIENT_ID ?? "").Trim().Trim([char]0xFEFF)
+          $sec = ($env:GOOGLE_CLIENT_SECRET ?? "").Trim().Trim([char]0xFEFF)
+
+          if ($cid -notmatch '^[0-9]+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$') {
+            throw "GOOGLE_CLIENT_ID secret is missing or malformed (len=$($cid.Length))."
+          }
+          if ($sec -notmatch '^GOCSPX-[a-zA-Z0-9_-]+$') {
+            throw "GOOGLE_CLIENT_SECRET secret is missing or malformed (len=$($sec.Length))."
+          }
+          Write-Host "OAuth secret format verified (ClientId len=$($cid.Length), Secret len=$($sec.Length))."
+
+          # Live check 1: Google auth endpoint must NOT reject the client_id as invalid_client
+          $authCheckUrl = "https://accounts.google.com/o/oauth2/v2/auth?client_id=$([Uri]::EscapeDataString($cid))&redirect_uri=http%3A%2F%2F127.0.0.1%3A54321%2Fcallback&response_type=code&scope=email"
+          $authResp = Invoke-WebRequest -Uri $authCheckUrl -UseBasicParsing -MaximumRedirection 5 -SkipHttpErrorCheck
+          if ($authResp.StatusCode -ne 200 -or $authResp.Content -match 'invalid_client|OAuth client was not found') {
+            throw "Google rejected GOOGLE_CLIENT_ID at auth endpoint (HTTP $($authResp.StatusCode))!"
+          }
+          Write-Host "Live Google auth endpoint check PASSED."
+
+          # Live check 2: Google token endpoint must recognize client_id + client_secret (returns invalid_grant for dummy code)
+          $tokenResp = Invoke-WebRequest -Method Post -Uri "https://oauth2.googleapis.com/token" -Body @{
+            client_id     = $cid
+            client_secret = $sec
+            code          = "ci_verify_dummy_code"
+            grant_type    = "authorization_code"
+            redirect_uri  = "http://127.0.0.1:54321/callback"
+          } -SkipHttpErrorCheck
+          if ($tokenResp.Content -notmatch 'invalid_grant') {
+            throw "Google token endpoint did not accept OAuth client credentials! Body: $($tokenResp.Content)"
+          }
+          Write-Host "Live Google token endpoint check PASSED (client_id + client_secret accepted)."
+
           $content = @"
           namespace KisiselAjanda.Services;
 
@@ -63,7 +93,8 @@ jobs:
                   !string.IsNullOrWhiteSpace(ClientId) && !ClientId.StartsWith("YOUR_");
           }
           "@
-          Set-Content -Path "src\KisiselAjanda\Services\GoogleOAuthConfig.cs" -Value $content -Encoding UTF8
+          $fullPath = Join-Path (Get-Location) "src\KisiselAjanda\Services\GoogleOAuthConfig.cs"
+          [System.IO.File]::WriteAllText($fullPath, $content, [System.Text.UTF8Encoding]::new($false))
 
       - name: Run Unit Tests
         shell: pwsh
@@ -82,6 +113,20 @@ jobs:
       - name: Build Self-Contained Setup.exe
         shell: pwsh
         run: .\build-release.ps1 -Version "${{ steps.ver.outputs.version }}"
+
+      - name: Verify Compiled Binary Contains Valid OAuth Config
+        shell: pwsh
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+        run: |
+          $cid = ($env:GOOGLE_CLIENT_ID ?? "").Trim().Trim([char]0xFEFF)
+          $dllBytes = [System.IO.File]::ReadAllBytes("publish\win-x64\KisiselAjanda.dll")
+          $foundEven = [System.Text.Encoding]::Unicode.GetString($dllBytes).Contains($cid)
+          $foundOdd = [System.Text.Encoding]::Unicode.GetString($dllBytes, 1, $dllBytes.Length - 1).Contains($cid)
+          if (-not ($foundEven -or $foundOdd)) {
+            throw "Compiled KisiselAjanda.dll does NOT contain the expected GOOGLE_CLIENT_ID!"
+          }
+          Write-Host "Compiled KisiselAjanda.dll OAuth Client ID verified successfully."
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2

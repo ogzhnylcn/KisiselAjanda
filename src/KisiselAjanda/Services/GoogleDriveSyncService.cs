@@ -54,8 +54,10 @@ public class GoogleDriveSyncService : ISyncService
 
     public async Task<SyncResult> ConnectAsync(string clientId, string clientSecret, CancellationToken ct = default)
     {
-        var effectiveClientId = string.IsNullOrWhiteSpace(clientId) ? GoogleOAuthConfig.ClientId : clientId.Trim();
-        var effectiveSecret = string.IsNullOrWhiteSpace(clientSecret) ? GoogleOAuthConfig.ClientSecret : clientSecret.Trim();
+        var effectiveClientId = (string.IsNullOrWhiteSpace(clientId) ? GoogleOAuthConfig.ClientId : clientId)
+            .Trim().Trim('\uFEFF');
+        var effectiveSecret = (string.IsNullOrWhiteSpace(clientSecret) ? GoogleOAuthConfig.ClientSecret : clientSecret)
+            .Trim().Trim('\uFEFF');
 
         if (string.IsNullOrWhiteSpace(effectiveClientId))
             return new SyncResult(false, "Google OAuth uygulama kimliği yapılandırılmamış.");
