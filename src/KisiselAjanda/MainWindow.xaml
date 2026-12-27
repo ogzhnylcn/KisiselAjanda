@@ -6,8 +6,8 @@
         Title="Kişisel Ajanda" Icon="pack://application:,,,/KisiselAjanda;component/Assets/app-icon.ico"
         Width="1340" Height="820" MinWidth="980" MinHeight="620"
         WindowStartupLocation="CenterScreen"
-        Background="{StaticResource BgWindowBrush}"
-        Foreground="{StaticResource TextPrimaryBrush}"
+        Background="{DynamicResource BgWindowBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
         FontFamily="{StaticResource UiFont}"
         PreviewKeyDown="Window_PreviewKeyDown">
 
@@ -32,24 +32,22 @@
         <DataTemplate DataType="{x:Type vm:TrashViewModel}">
             <views:TrashView />
         </DataTemplate>
-        <DataTemplate DataType="{x:Type vm:TemplatesViewModel}">
-            <views:TemplatesView />
-        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
             <views:SettingsView />
         </DataTemplate>
     </Window.Resources>
 
-    <Border BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="1">
+    <Border x:Name="RootBorder" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"
+            Background="{DynamicResource BgWindowBrush}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="40" />
                 <RowDefinition Height="*" />
-                <RowDefinition Height="26" />
+                <RowDefinition Height="28" />
             </Grid.RowDefinitions>
 
             <!-- 1. TOP CHROME-STYLE TAB BAR & TITLE BAR -->
-            <Border Grid.Row="0" Background="{StaticResource BgTitleBarBrush}" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,0,0,1">
+            <Border Grid.Row="0" Background="{DynamicResource BgTitleBarBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -57,13 +55,13 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- Brand Icon Only (Minimalist Chrome Style) -->
+                    <!-- Brand Icon -->
                     <Image Grid.Column="0" Source="pack://application:,,,/KisiselAjanda;component/Assets/app-icon.png"
                            Width="24" Height="24" Margin="11,0,10,0"
                            RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center"
                            ToolTip="Kişisel Ajanda" />
 
-                    <!-- Tabs Strip (Chrome Logic) -->
+                    <!-- Tabs Strip -->
                     <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
                                   VerticalAlignment="Bottom" Margin="0,4,10,0">
                         <StackPanel Orientation="Horizontal">
@@ -83,16 +81,16 @@
                                                 MouseDown="Tab_MouseDown">
                                             <Border.Style>
                                                 <Style TargetType="Border">
-                                                    <Setter Property="Background" Value="#161C28" />
+                                                    <Setter Property="Background" Value="{DynamicResource BgTabIdleBrush}" />
                                                     <Setter Property="BorderBrush" Value="Transparent" />
                                                     <Setter Property="BorderThickness" Value="1,1,1,0" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                            <Setter Property="Background" Value="{StaticResource BgContentBrush}" />
-                                                            <Setter Property="BorderBrush" Value="{StaticResource BorderCardBrush}" />
+                                                            <Setter Property="Background" Value="{DynamicResource BgContentBrush}" />
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource BorderCardBrush}" />
                                                         </DataTrigger>
                                                         <Trigger Property="IsMouseOver" Value="True">
-                                                            <Setter Property="Background" Value="#1E2636" />
+                                                            <Setter Property="Background" Value="{DynamicResource BgTabHoverBrush}" />
                                                         </Trigger>
                                                     </Style.Triggers>
                                                 </Style>
@@ -105,10 +103,10 @@
                                                            FontSize="12.5" VerticalAlignment="Center">
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">
-                                                            <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
                                                             <Style.Triggers>
                                                                 <DataTrigger Binding="{Binding IsActive}" Value="True">
-                                                                    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                                                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
                                                                     <Setter Property="FontWeight" Value="SemiBold" />
                                                                 </DataTrigger>
                                                             </Style.Triggers>
@@ -133,7 +131,7 @@
                                     WindowChrome.IsHitTestVisibleInChrome="True"
                                     Command="{Binding NewNoteCommand}" ToolTip="Yeni Not Sekmesi (Ctrl + N)">
                                 <Path Data="{Binding Source='plus', Converter={StaticResource IconKeyToGeometry}}"
-                                      Stroke="{StaticResource TextMutedBrush}" StrokeThickness="1.8" Width="13" Height="13" Stretch="Uniform" />
+                                      Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.8" Width="13" Height="13" Stretch="Uniform" />
                             </Button>
                         </StackPanel>
                     </ScrollViewer>
@@ -147,17 +145,18 @@
                 </Grid>
             </Border>
 
-            <!-- 2. MAIN WORKSPACE: LEFT SIDEBAR + TAB CONTENT -->
+            <!-- 2. MAIN WORKSPACE: SIDEBAR (LEFT OR RIGHT) + TAB CONTENT -->
             <Grid Grid.Row="1">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <!-- Left VS Code Explorer Sidebar (Animated Width) -->
+                <!-- Explorer Sidebar (Dynamically placed in Column 0 or Column 2) -->
                 <Border x:Name="SidebarContainer" Grid.Column="0" Width="268" ClipToBounds="True"
-                        Background="{StaticResource BgSidebarBrush}"
-                        BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,0,1,0">
+                        Background="{DynamicResource BgSidebarBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,1,0">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -171,42 +170,67 @@
                             <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonStyle}"
                                     Command="{Binding ToggleSidebarCommand}" ToolTip="Paneli Gizle (Ctrl + B)">
                                 <Path Data="{Binding Source='sidebar', Converter={StaticResource IconKeyToGeometry}}"
-                                      Stroke="{StaticResource TextMutedBrush}" StrokeThickness="1.7" Width="14" Height="14" Stretch="Uniform" />
+                                      Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.7" Width="14" Height="14" Stretch="Uniform" />
                             </Button>
 
                             <StackPanel Orientation="Horizontal">
                                 <Button Style="{StaticResource IconButtonStyle}" Margin="0,0,2,0"
                                         Command="{Binding NewNoteCommand}" ToolTip="Yeni Not (Ctrl + N)">
                                     <Path Data="{Binding Source='file-text', Converter={StaticResource IconKeyToGeometry}}"
-                                          Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.7" Width="14" Height="14" Stretch="Uniform" />
+                                          Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.7" Width="14" Height="14" Stretch="Uniform" />
                                 </Button>
                                 <Button Style="{StaticResource IconButtonStyle}" Margin="0,0,2,0"
                                         Command="{Binding NewCategoryCommand}" ToolTip="Yeni Kategori">
                                     <Path Data="{Binding Source='folder', Converter={StaticResource IconKeyToGeometry}}"
-                                          Stroke="{StaticResource AccentAmberBrush}" StrokeThickness="1.7" Width="14" Height="14" Stretch="Uniform" />
-                                </Button>
-                                <Button Style="{StaticResource IconButtonStyle}" Margin="0,0,2,0"
-                                        Command="{Binding ToggleTreeSortCommand}" ToolTip="Duruma Göre Sırala / Varsayılan Sıra">
-                                    <Path Data="{Binding Source='sort', Converter={StaticResource IconKeyToGeometry}}"
-                                          Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.7" Width="14" Height="14" Stretch="Uniform" />
+                                          Stroke="{DynamicResource AccentAmberBrush}" StrokeThickness="1.7" Width="14" Height="14" Stretch="Uniform" />
                                 </Button>
                                 <Button Style="{StaticResource IconButtonStyle}"
                                         Command="{Binding CollapseAllTreeCommand}" ToolTip="Tüm Klasörleri Daralt">
-                                    <TextBlock Text="⊟" Foreground="{StaticResource TextMutedBrush}" FontSize="13" />
+                                    <TextBlock Text="⊟" Foreground="{DynamicResource TextMutedBrush}" FontSize="13" />
                                 </Button>
                             </StackPanel>
                         </DockPanel>
 
-                        <!-- Search Trigger Input -->
-                        <Button Grid.Row="1" Margin="10,2,10,10" Command="{Binding OpenSearchCommand}" Cursor="Hand"
-                                Style="{StaticResource SecondaryButtonStyle}" HorizontalContentAlignment="Stretch" Padding="9,7"
-                                Background="{StaticResource BgInputBrush}">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Data="{Binding Source='search', Converter={StaticResource IconKeyToGeometry}}"
-                                      Stroke="{StaticResource TextSubtleBrush}" StrokeThickness="1.7" Width="13" Height="13" Stretch="Uniform" Margin="0,0,8,0" />
-                                <TextBlock Text="Her yerde ara... (Ctrl + F)" Foreground="{StaticResource TextSubtleBrush}" FontSize="12" />
-                            </StackPanel>
-                        </Button>
+                        <!-- Inline Category & Note Search Box (No floating overlay) -->
+                        <Border x:Name="SidebarSearchBorder" Grid.Row="1" Margin="10,2,10,10"
+                                Background="{DynamicResource BgInputBrush}"
+                                BorderBrush="{DynamicResource BorderCardBrush}" BorderThickness="1"
+                                CornerRadius="6" Padding="8,5">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <Path Grid.Column="0" Data="{Binding Source='search', Converter={StaticResource IconKeyToGeometry}}"
+                                      Stroke="{DynamicResource TextSubtleBrush}" StrokeThickness="1.7"
+                                      Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" VerticalAlignment="Center" />
+
+                                <Grid Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="Kategorilerde ara... (Ctrl+F)"
+                                               Foreground="{DynamicResource TextSubtleBrush}" FontSize="12"
+                                               VerticalAlignment="Center" IsHitTestVisible="False"
+                                               Visibility="{Binding SidebarSearchQuery, Converter={StaticResource StrNotEmptyToVis}, ConverterParameter=Invert}" />
+                                    <TextBox x:Name="SidebarSearchBox"
+                                             Text="{Binding SidebarSearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                             Background="Transparent" BorderThickness="0" Padding="0"
+                                             Foreground="{DynamicResource TextPrimaryBrush}"
+                                             CaretBrush="{DynamicResource AccentAmberBrush}"
+                                             SelectionBrush="{DynamicResource SelectionAccentBrush}"
+                                             FontSize="12" VerticalAlignment="Center"
+                                             GotFocus="SidebarSearchBox_GotFocus"
+                                             LostFocus="SidebarSearchBox_LostFocus"
+                                             PreviewKeyDown="SidebarSearchBox_PreviewKeyDown" />
+                                </Grid>
+
+                                <Button Grid.Column="2" Content="×" Style="{StaticResource IconButtonStyle}"
+                                        Padding="4,0" FontSize="13" Margin="4,0,0,0"
+                                        Command="{Binding ClearSidebarSearchCommand}"
+                                        Visibility="{Binding SidebarSearchQuery, Converter={StaticResource StrNotEmptyToVis}}"
+                                        ToolTip="Aramayı temizle (Esc)" />
+                            </Grid>
+                        </Border>
 
                         <!-- Scrollable Pinned + 4-Level Explorer Tree -->
                         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
@@ -221,7 +245,7 @@
 
                                 <!-- SABİTLENENLER -->
                                 <StackPanel Visibility="{Binding PinnedItems.Count, Converter={StaticResource IntGtZeroToVis}}" Margin="0,0,0,12">
-                                    <TextBlock Text="★ SABİTLENENLER" Foreground="{StaticResource TextSubtleBrush}" FontSize="10.5"
+                                    <TextBlock Text="★ SABİTLENENLER" Foreground="{DynamicResource TextSubtleBrush}" FontSize="10.5"
                                                FontWeight="Bold" Margin="6,2,0,6" />
                                     <ItemsControl ItemsSource="{Binding PinnedItems}">
                                         <ItemsControl.ItemTemplate>
@@ -229,11 +253,17 @@
                                                 <Button Style="{StaticResource IconButtonStyle}" HorizontalContentAlignment="Left" Padding="7,5"
                                                         Command="{Binding DataContext.OpenPinnedItemCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                         CommandParameter="{Binding}">
+                                                    <Button.ContextMenu>
+                                                        <ContextMenu>
+                                                            <MenuItem Header="Aç" Click="PinnedOpen_Click" />
+                                                            <MenuItem Header="Sabitlenenlerden Kaldır" Click="PinnedUnpin_Click" />
+                                                        </ContextMenu>
+                                                    </Button.ContextMenu>
                                                     <StackPanel Orientation="Horizontal">
                                                         <Path Data="{Binding IconKey, Converter={StaticResource IconKeyToGeometry}}"
                                                               Stroke="{Binding ColorHex, Converter={StaticResource HexToBrush}}"
                                                               StrokeThickness="1.7" Width="13" Height="13" Stretch="Uniform" Margin="0,0,8,0" />
-                                                        <TextBlock Text="{Binding Title}" Foreground="{StaticResource TextSecondaryBrush}"
+                                                        <TextBlock Text="{Binding Title}" Foreground="{DynamicResource TextSecondaryBrush}"
                                                                    FontSize="12.5" MaxWidth="205" TextTrimming="CharacterEllipsis" />
                                                     </StackPanel>
                                                 </Button>
@@ -246,12 +276,9 @@
                                 <DockPanel Margin="6,2,4,6">
                                     <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonStyle}" Padding="6,2"
                                             Command="{Binding NewCategoryCommand}" ToolTip="Yeni Kategori Oluştur">
-                                        <TextBlock Text="+ Kategori" Foreground="{StaticResource AccentAmberBrush}" FontSize="11" FontWeight="SemiBold" />
+                                        <TextBlock Text="+ Kategori" Foreground="{DynamicResource AccentAmberBrush}" FontSize="11" FontWeight="SemiBold" />
                                     </Button>
-                                    <TextBlock DockPanel.Dock="Right" Text="Duruma Göre" Foreground="{StaticResource AccentBlueBrush}"
-                                               FontSize="10" VerticalAlignment="Center" Margin="0,0,6,0"
-                                               Visibility="{Binding IsStatusSorted, Converter={StaticResource BoolToVis}}" />
-                                    <TextBlock Text="▾ KATEGORİLER" Foreground="{StaticResource TextSubtleBrush}" FontSize="10.5"
+                                    <TextBlock Text="▾ KATEGORİLER" Foreground="{DynamicResource TextSubtleBrush}" FontSize="10.5"
                                                FontWeight="Bold" VerticalAlignment="Center" />
                                 </DockPanel>
 
@@ -267,7 +294,7 @@
                                         <Style TargetType="TreeViewItem">
                                             <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
                                             <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
-                                            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
                                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                             <Setter Property="Padding" Value="0" />
                                             <Setter Property="Template">
@@ -285,10 +312,10 @@
                                                                         <Separator />
                                                                         <MenuItem Header="İkon &amp; Renk Değiştir" Click="CtxPickIcon_Click" />
                                                                         <MenuItem Header="Düzenle" Click="CtxEdit_Click" />
-                                                                        <MenuItem Header="Sabitle / Kaldır" Click="CtxPin_Click" />
+                                                                        <MenuItem Header="Sabitle" Click="CtxPin_Click" />
                                                                         <MenuItem Header="Bakım Hatırlatıcısı Kur" Click="CtxMaintenance_Click" />
                                                                         <Separator />
-                                                                        <MenuItem Header="Çöp Kutusuna Taşı" Click="CtxDelete_Click" Foreground="#F87171" />
+                                                                        <MenuItem Header="Çöp Kutusuna Taşı" Click="CtxDelete_Click" Foreground="{DynamicResource AccentRedBrush}" />
                                                                     </ContextMenu>
                                                                 </Border.ContextMenu>
                                                                 <DockPanel>
@@ -299,7 +326,7 @@
                                                                         <ToggleButton.Template>
                                                                             <ControlTemplate TargetType="ToggleButton">
                                                                                 <Border Background="Transparent">
-                                                                                    <Path x:Name="Arrow" Data="M4 3 L9 8 L4 13" Stroke="#64748B" StrokeThickness="1.6"
+                                                                                    <Path x:Name="Arrow" Data="M4 3 L9 8 L4 13" Stroke="{DynamicResource TextSubtleBrush}" StrokeThickness="1.6"
                                                                                           HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" />
                                                                                 </Border>
                                                                                 <ControlTemplate.Triggers>
@@ -325,10 +352,10 @@
                                                                 <Setter TargetName="ItemsHost" Property="Visibility" Value="Visible" />
                                                             </Trigger>
                                                             <Trigger Property="IsSelected" Value="True">
-                                                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource BgActiveBrush}" />
+                                                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgActiveBrush}" />
                                                             </Trigger>
                                                             <Trigger SourceName="Bd" Property="IsMouseOver" Value="True">
-                                                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource BgHoverBrush}" />
+                                                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgHoverBrush}" />
                                                             </Trigger>
                                                         </ControlTemplate.Triggers>
                                                     </ControlTemplate>
@@ -357,12 +384,12 @@
                                                            TextDecorations="{Binding IsTaskCompleted, Converter={StaticResource BoolToStrike}}" />
 
                                                 <!-- Category Child Count Badge -->
-                                                <Border Grid.Column="2" Background="#1A94A3B8" CornerRadius="8"
+                                                <Border Grid.Column="2" Background="{DynamicResource BgBadgeBrush}" CornerRadius="8"
                                                         Padding="6,1" Margin="6,0,2,0" VerticalAlignment="Center"
                                                         Visibility="{Binding IsCategory, Converter={StaticResource BoolToVis}}"
                                                         ToolTip="{Binding ChildCountTooltip}">
                                                     <TextBlock Text="{Binding ChildCount}" FontSize="10.5" FontWeight="SemiBold"
-                                                               Foreground="{StaticResource TextMutedBrush}" />
+                                                               Foreground="{DynamicResource TextMutedBrush}" />
                                                 </Border>
 
                                                 <!-- Status Dot on Right -->
@@ -374,44 +401,40 @@
                                         </HierarchicalDataTemplate>
                                     </TreeView.ItemTemplate>
                                 </TreeView>
+
+                                <!-- Empty search result notice -->
+                                <TextBlock Text="Eşleşen kategori veya not bulunamadı."
+                                           Foreground="{DynamicResource TextSubtleBrush}" FontSize="11.5"
+                                           Margin="8,10,8,4" TextWrapping="Wrap"
+                                           Visibility="{Binding IsSidebarSearchEmptyResult, Converter={StaticResource BoolToVis}}" />
                             </StackPanel>
                         </ScrollViewer>
 
-                        <!-- Sidebar Bottom Footer (Payments, Templates, Trash, Settings) -->
-                        <Border Grid.Row="3" BorderBrush="{StaticResource BorderSubtleBrush}" BorderThickness="0,1,0,0" Padding="8,6">
+                        <!-- Sidebar Bottom Footer (Payments, Trash, Settings — Templates removed) -->
+                        <Border Grid.Row="3" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,1,0,0" Padding="8,6">
                             <StackPanel>
-                                <UniformGrid Columns="2" Margin="0,0,0,4">
-                                    <Button Style="{StaticResource IconButtonStyle}" HorizontalContentAlignment="Left" Padding="7,5"
-                                            Command="{Binding OpenPaymentsTabCommand}">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Path Data="{Binding Source='credit-card', Converter={StaticResource IconKeyToGeometry}}"
-                                                  Stroke="{StaticResource AccentAmberBrush}" StrokeThickness="1.7" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" />
-                                            <TextBlock Text="Ödemeler" FontSize="12" />
-                                        </StackPanel>
-                                    </Button>
-                                    <Button Style="{StaticResource IconButtonStyle}" HorizontalContentAlignment="Left" Padding="7,5"
-                                            Command="{Binding OpenTemplatesTabCommand}">
-                                        <StackPanel Orientation="Horizontal">
-                                            <Path Data="{Binding Source='sparkles', Converter={StaticResource IconKeyToGeometry}}"
-                                                  Stroke="#A78BFA" StrokeThickness="1.7" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" />
-                                            <TextBlock Text="Şablonlar" FontSize="12" />
-                                        </StackPanel>
-                                    </Button>
-                                </UniformGrid>
+                                <Button Style="{StaticResource IconButtonStyle}" HorizontalContentAlignment="Left" Padding="7,5" Margin="0,0,0,3"
+                                        Command="{Binding OpenPaymentsTabCommand}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Data="{Binding Source='credit-card', Converter={StaticResource IconKeyToGeometry}}"
+                                              Stroke="{DynamicResource AccentAmberBrush}" StrokeThickness="1.7" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" />
+                                        <TextBlock Text="Ödemeler &amp; Abonelikler" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    </StackPanel>
+                                </Button>
 
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" Style="{StaticResource IconButtonStyle}" Padding="7,5"
                                             Command="{Binding OpenSettingsTabCommand}" ToolTip="Ayarlar">
                                         <Path Data="{Binding Source='settings', Converter={StaticResource IconKeyToGeometry}}"
-                                              Stroke="{StaticResource TextMutedBrush}" StrokeThickness="1.7" Width="14" Height="14" Stretch="Uniform" />
+                                              Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.7" Width="14" Height="14" Stretch="Uniform" />
                                     </Button>
 
                                     <Button Style="{StaticResource IconButtonStyle}" HorizontalContentAlignment="Left" Padding="7,5"
                                             Command="{Binding OpenTrashTabCommand}">
                                         <StackPanel Orientation="Horizontal">
                                             <Path Data="{Binding Source='trash', Converter={StaticResource IconKeyToGeometry}}"
-                                                  Stroke="{StaticResource TextMutedBrush}" StrokeThickness="1.7" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" />
-                                            <TextBlock FontSize="12" Foreground="{StaticResource TextMutedBrush}">
+                                                  Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.7" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" />
+                                            <TextBlock FontSize="12" Foreground="{DynamicResource TextMutedBrush}">
                                                 <Run Text="Çöp Kutusu (" /><Run Text="{Binding TrashCount, Mode=OneWay}" /><Run Text=")" />
                                             </TextBlock>
                                         </StackPanel>
@@ -422,8 +445,8 @@
                     </Grid>
                 </Border>
 
-                <!-- Main Tab Content Host (Animated Transition) -->
-                <Grid Grid.Column="1" Background="{StaticResource BgContentBrush}">
+                <!-- Main Tab Content Host -->
+                <Grid Grid.Column="1" Background="{DynamicResource BgContentBrush}">
                     <ContentControl x:Name="MainTabContent" Content="{Binding SelectedTab.Content}">
                         <ContentControl.RenderTransform>
                             <TranslateTransform x:Name="ContentTransform" />
@@ -431,131 +454,45 @@
                     </ContentControl>
 
                     <!-- Floating Sidebar Reopen Button when Sidebar Hidden -->
-                    <Button Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Left" VerticalAlignment="Top"
-                            Margin="8,8,0,0" Padding="7,5" ToolTip="Sol Paneli Göster (Ctrl + B)"
+                    <Button x:Name="ReopenSidebarButton" Style="{StaticResource SecondaryButtonStyle}"
+                            HorizontalAlignment="Left" VerticalAlignment="Top"
+                            Margin="8,8,0,0" Padding="7,5" ToolTip="Paneli Göster (Ctrl + B)"
                             Command="{Binding ToggleSidebarCommand}"
                             Visibility="{Binding IsSidebarVisible, Converter={StaticResource InvBoolToVis}}">
                         <Path Data="{Binding Source='sidebar', Converter={StaticResource IconKeyToGeometry}}"
-                              Stroke="{StaticResource TextPrimaryBrush}" StrokeThickness="1.7" Width="14" Height="14" Stretch="Uniform" />
+                              Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.7" Width="14" Height="14" Stretch="Uniform" />
                     </Button>
                 </Grid>
             </Grid>
 
             <!-- 3. BOTTOM STATUS BAR -->
-            <Border Grid.Row="2" Background="{StaticResource BgStatusBarBrush}" BorderBrush="{StaticResource BorderSubtleBrush}"
-                    BorderThickness="0,1,0,0" Padding="12,0">
+            <Border x:Name="StatusBarBorder" Grid.Row="2" Background="{DynamicResource BgStatusBarBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,1,0,0" Padding="12,0">
                 <DockPanel VerticalAlignment="Center">
-                    <!-- Right: Update Badge (when available) + Live Date & Time -->
+                    <!-- Right: Update Badge + Live Date & Time -->
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Style="{StaticResource PrimaryButtonStyle}" Padding="9,1" FontSize="11" Margin="0,0,12,0"
+                        <Button Style="{StaticResource PrimaryButtonStyle}" Padding="9,2" FontSize="11" Margin="0,0,12,0"
                                 Visibility="{Binding HasAvailableUpdate, Converter={StaticResource BoolToVis}}"
                                 Command="{Binding OpenUpdateDialogCommand}"
                                 Content="{Binding UpdateBadgeText}"
                                 ToolTip="Yeni güncellemeyi indir ve kur" />
-                        <TextBlock Text="{Binding CurrentDateText}" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" Margin="0,0,10,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding CurrentDateText}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11.5" Margin="0,0,10,0" VerticalAlignment="Center" />
                         <Path Data="{Binding Source='clock', Converter={StaticResource IconKeyToGeometry}}"
-                              Stroke="{StaticResource TextSubtleBrush}" StrokeThickness="1.7" Width="12" Height="12" Stretch="Uniform" Margin="0,0,5,0" />
-                        <TextBlock Text="{Binding CurrentTimeText}" Foreground="{StaticResource TextSecondaryBrush}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                              Stroke="{DynamicResource TextSubtleBrush}" StrokeThickness="1.7" Width="12" Height="12" Stretch="Uniform" Margin="0,0,5,0" />
+                        <TextBlock Text="{Binding CurrentTimeText}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" />
                     </StackPanel>
 
                     <!-- Left: Auto-save, Cloud Sync, Local Mode -->
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding SaveStatusText}" Foreground="{StaticResource AccentGreenBrush}" FontSize="11.5" FontWeight="Medium" />
-                        <TextBlock Text="  |  " Foreground="#334155" FontSize="11.5" />
-                        <TextBlock Text="{Binding SyncStatusText}" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" Cursor="Hand"
+                        <TextBlock Text="{Binding SaveStatusText}" Foreground="{DynamicResource AccentGreenBrush}" FontSize="11.5" FontWeight="Medium" />
+                        <TextBlock Text="  |  " Foreground="{DynamicResource BorderCardBrush}" FontSize="11.5" />
+                        <TextBlock Text="{Binding SyncStatusText}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11.5" Cursor="Hand"
                                    MouseLeftButtonUp="SyncStatus_Click" ToolTip="Google Drive ayarlarını aç" />
-                        <TextBlock Text="  |  " Foreground="#334155" FontSize="11.5" />
-                        <TextBlock Text="{Binding StorageModeText}" Foreground="{StaticResource TextSubtleBrush}" FontSize="11.5" />
+                        <TextBlock Text="  |  " Foreground="{DynamicResource BorderCardBrush}" FontSize="11.5" />
+                        <TextBlock Text="{Binding StorageModeText}" Foreground="{DynamicResource TextSubtleBrush}" FontSize="11.5" />
                     </StackPanel>
                 </DockPanel>
             </Border>
-
-            <!-- 4. GLOBAL SEARCH / COMMAND PALETTE OVERLAY (Ctrl+F / Ctrl+K) -->
-            <Grid x:Name="SearchOverlay" Grid.RowSpan="3" Background="#99090D16"
-                  Visibility="{Binding IsSearchOpen, Converter={StaticResource BoolToVis}}"
-                  MouseLeftButtonDown="SearchBackdrop_Click">
-                <Border x:Name="SearchCard" Width="620" MaxHeight="480" VerticalAlignment="Top" Margin="0,68,0,0"
-                        Background="{StaticResource BgCardBrush}" BorderBrush="{StaticResource AccentAmberBrush}"
-                        BorderThickness="1" CornerRadius="10" Padding="14"
-                        MouseLeftButtonDown="SearchBoxContainer_Click">
-                    <Border.RenderTransform>
-                        <TranslateTransform x:Name="SearchCardTransform" />
-                    </Border.RenderTransform>
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-
-                        <TextBox x:Name="GlobalSearchBox" Grid.Row="0" Style="{StaticResource DarkTextBoxStyle}"
-                                 Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
-                                 FontSize="14" Padding="12,9" Margin="0,0,0,10"
-                                 PreviewKeyDown="GlobalSearchBox_PreviewKeyDown" />
-
-                        <ListBox x:Name="SearchResultsList" Grid.Row="1" ItemsSource="{Binding SearchResults}"
-                                 SelectedItem="{Binding SelectedSearchResult, Mode=TwoWay}"
-                                 Background="Transparent" BorderThickness="0" MaxHeight="340"
-                                 MouseDoubleClick="SearchResultsList_DoubleClick"
-                                 PreviewMouseLeftButtonUp="SearchResultsList_Click">
-                            <ListBox.ItemContainerStyle>
-                                <Style TargetType="ListBoxItem">
-                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                    <Setter Property="Padding" Value="8,7" />
-                                    <Setter Property="Margin" Value="0,1" />
-                                    <Setter Property="Cursor" Value="Hand" />
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="ListBoxItem">
-                                                <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                                                    <ContentPresenter />
-                                                </Border>
-                                                <ControlTemplate.Triggers>
-                                                    <Trigger Property="IsSelected" Value="True">
-                                                        <Setter TargetName="Bd" Property="Background" Value="{StaticResource BgActiveBrush}" />
-                                                    </Trigger>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter TargetName="Bd" Property="Background" Value="{StaticResource BgHoverBrush}" />
-                                                    </Trigger>
-                                                </ControlTemplate.Triggers>
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                </Style>
-                            </ListBox.ItemContainerStyle>
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <Path Grid.Column="0" Data="{Binding IconKey, Converter={StaticResource IconKeyToGeometry}}"
-                                              Stroke="{Binding ColorHex, Converter={StaticResource HexToBrush}}"
-                                              StrokeThickness="1.8" Width="15" Height="15" Stretch="Uniform" Margin="0,0,10,0" VerticalAlignment="Center" />
-                                        <StackPanel Grid.Column="1">
-                                            <TextBlock Text="{Binding Title}" Foreground="{StaticResource TextPrimaryBrush}" FontSize="13" FontWeight="SemiBold" />
-                                            <TextBlock Text="{Binding Subtitle}" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" />
-                                            <TextBlock Text="{Binding Snippet}" Foreground="{StaticResource TextSubtleBrush}" FontSize="11"
-                                                       Visibility="{Binding Snippet, Converter={StaticResource StrNotEmptyToVis}}"
-                                                       TextTrimming="CharacterEllipsis" />
-                                        </StackPanel>
-                                        <TextBlock Grid.Column="2" Text="{Binding EntityType}" Foreground="{StaticResource TextSubtleBrush}"
-                                                   FontSize="10.5" VerticalAlignment="Center" Margin="8,0,0,0" />
-                                    </Grid>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-
-                        <DockPanel Grid.Row="2" Margin="0,8,0,0">
-                            <TextBlock Text="↑↓ Seç • Enter Aç • Esc Kapat" Foreground="{StaticResource TextSubtleBrush}" FontSize="11" />
-                            <TextBlock DockPanel.Dock="Right" Text="Notlar, kategoriler, kod blokları ve komutlarda anlık arama"
-                                       Foreground="{StaticResource TextSubtleBrush}" FontSize="11" />
-                        </DockPanel>
-                    </Grid>
-                </Border>
-            </Grid>
         </Grid>
     </Border>
 </Window>

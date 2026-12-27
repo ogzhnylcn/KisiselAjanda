@@ -17,18 +17,18 @@ public static class IconCatalog
 
     public static readonly IReadOnlyList<string> ColorPalette = new[]
     {
-        "#F59E0B", // Amber
-        "#FB923C", // Orange
-        "#34D399", // Emerald
+        "#D97757", // Terracotta (Kömür & Kâğıt)
+        "#E2A478", // Copper
+        "#5BB98B", // Sage Green
         "#2DD4BF", // Teal
-        "#38BDF8", // Sky
-        "#60A5FA", // Blue
+        "#6FA8DC", // Steel Blue
         "#818CF8", // Indigo
-        "#A78BFA", // Violet
-        "#F472B6", // Pink
-        "#FB7185", // Rose
-        "#94A3B8", // Slate
-        "#F8FAFC"  // White
+        "#B08CE2", // Soft Violet
+        "#D985A8", // Dusty Rose
+        "#E06C75", // Soft Red
+        "#F59E0B", // Amber
+        "#95948E", // Warm Gray
+        "#6E6D68"  // Charcoal Gray
     };
 
     public static readonly IReadOnlyList<IconDefinition> All = new List<IconDefinition>
@@ -91,7 +91,17 @@ public static class IconCatalog
         new("copy", "Kopyala", "Genel", "M9 9 H20 V20 H9 Z M5 15 H4 A2 2 0 0 1 2 13 V4 A2 2 0 0 1 4 2 H13 A2 2 0 0 1 15 4 V5"),
         new("plus", "Ekle", "Genel", "M12 5 V19 M5 12 H19"),
         new("sidebar", "Panel", "Genel", "M3 4 H21 V20 H3 Z M9 4 V20"),
-        new("sort", "Sırala", "Genel", "M3 6 H21 M3 12 H15 M3 18 H9")
+        new("sort", "Sırala", "Genel", "M3 6 H21 M3 12 H15 M3 18 H9"),
+        new("mic", "Mikrofon", "Genel", "M12 2 A3 3 0 0 0 9 5 V12 A3 3 0 0 0 15 12 V5 A3 3 0 0 0 12 2 Z M19 10 V12 A7 7 0 0 1 5 12 V10 M12 19 V22 M8 22 H16"),
+        new("stop-circle", "Durdur", "Genel", "M12 2 A10 10 0 1 0 12 22 A10 10 0 1 0 12 2 M9 9 H15 V15 H9 Z"),
+        new("sun", "Açık Tema", "Genel", "M12 7 A5 5 0 1 0 12 17 A5 5 0 1 0 12 7 M12 2 V4 M12 20 V22 M4.93 4.93 L6.34 6.34 M17.66 17.66 L19.07 19.07 M2 12 H4 M20 12 H22 M4.93 19.07 L6.34 17.66 M17.66 6.34 L19.07 4.93"),
+        new("moon", "Koyu Tema", "Genel", "M21 12.79 A9 9 0 1 1 11.21 3 A7 7 0 0 0 21 12.79 Z"),
+        new("eye", "Göster", "Genel", "M2 12 S5.5 5 12 5 S22 12 22 12 S18.5 19 12 19 S2 12 2 12 Z M12 9 A3 3 0 1 0 12 15 A3 3 0 1 0 12 9"),
+        new("eye-off", "Gizle", "Genel", "M3 3 L21 21 M10.6 10.6 A2 2 0 0 0 13.4 13.4 M9.88 5.09 A10.9 10.9 0 0 1 12 5 C18.5 5 22 12 22 12 A18 18 0 0 1 16.5 17.3 M6.6 6.6 A18 18 0 0 0 2 12 S5.5 19 12 19 A10 10 0 0 0 15.2 18.5"),
+        new("minimize", "Küçült", "Genel", "M4 14 H10 V20 M20 10 H14 V4 M14 10 L21 3 M3 21 L10 14"),
+        new("maximize", "Büyüt", "Genel", "M15 3 H21 V9 M9 21 H3 V15 M21 3 L14 10 M3 21 L10 14"),
+        new("rotate-ccw", "Sıfırla", "Genel", "M3 12 A9 9 0 1 0 9 3.6 L3 8 M3 3 V8 H8"),
+        new("edit", "Düzenle", "Genel", "M11 4 H4 A2 2 0 0 0 2 6 V20 A2 2 0 0 0 4 22 H18 A2 2 0 0 0 20 20 V13 M18.5 2.5 A2.1 2.1 0 0 1 21.5 5.5 L12 15 L8 16 L9 12 Z")
     };
 
     private static readonly Dictionary<string, IconDefinition> ByKey = All.ToDictionary(x => x.Key, StringComparer.OrdinalIgnoreCase);

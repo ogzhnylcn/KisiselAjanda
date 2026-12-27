@@ -333,6 +333,12 @@ public class GoogleDriveSyncService : ISyncService
                         localSettings.MinimizeToTrayOnClose = remoteSettings.MinimizeToTrayOnClose;
                         localSettings.AutoLocalBackupEnabled = remoteSettings.AutoLocalBackupEnabled;
                         localSettings.LocalBackupRetentionDays = remoteSettings.LocalBackupRetentionDays;
+                        localSettings.ThemeMode = remoteSettings.ThemeMode;
+                        localSettings.SidebarPosition = remoteSettings.SidebarPosition;
+                        localSettings.WhisperModel = remoteSettings.WhisperModel;
+                        localSettings.ShowDashboardStats = remoteSettings.ShowDashboardStats;
+                        if (remoteSettings.DashboardLayout is { Count: > 0 })
+                            localSettings.DashboardLayout = remoteSettings.DashboardLayout;
                         localSettings.TreeSortMode = remoteSettings.TreeSortMode;
                         localSettings.HasSeededInitialData = true;
                         localSettings.LastSyncAt = DateTime.Now;

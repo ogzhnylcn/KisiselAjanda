@@ -13,21 +13,177 @@ public class DashboardProjectRow : ObservableObject
     public string Title { get; init; } = string.Empty;
     public string CategoryTag { get; init; } = string.Empty;
     public string IconKey { get; init; } = "file-text";
-    public string ColorHex { get; init; } = "#F59E0B";
+    public string ColorHex { get; init; } = "#D97757";
     public ItemStatus Status { get; init; } = ItemStatus.InProgress;
     public DateTime? DueDate { get; init; }
 }
 
+public class DashboardWidgetState : ObservableObject
+{
+    public const int TotalColumns = 24;
+    public const int MinColumnSpan = 5;
+    public const double VerticalSnap = 16.0;
+    public const double MinHeight = 144.0;
+    public const double MaxHeight = 960.0;
+    public const double CollapsedHeight = 52.0;
+
+    private int _column;
+    private int _columnSpan = 12;
+    private double _posY;
+    private double _height = 288;
+    private bool _isHidden;
+    private bool _isCollapsed;
+    private int _zIndex = 1;
+    private int _count;
+    private double _pixelLeft;
+    private double _pixelWidth = 420;
+
+    public string WidgetId { get; init; } = string.Empty;
+    public string Title { get; init; } = string.Empty;
+    public string CompactLabel { get; init; } = string.Empty;
+    public string AccentHex { get; init; } = "#D97757";
+
+    public int Column
+    {
+        get => _column;
+        set
+        {
+            var clamped = Math.Clamp(value, 0, Math.Max(0, TotalColumns - _columnSpan));
+            SetProperty(ref _column, clamped);
+        }
+    }
+
+    public int ColumnSpan
+    {
+        get => _columnSpan;
+        set
+        {
+            var clamped = Math.Clamp(value, MinColumnSpan, TotalColumns);
+            if (SetProperty(ref _columnSpan, clamped))
+            {
+                if (_column + _columnSpan > TotalColumns)
+                    Column = TotalColumns - _columnSpan;
+            }
+        }
+    }
+
+    public double PosY
+    {
+        get => _posY;
+        set => SetProperty(ref _posY, Math.Max(0, Math.Round(value)));
+    }
+
+    public double Height
+    {
+        get => _height;
+        set
+        {
+            var clamped = Math.Clamp(Math.Round(value), MinHeight, MaxHeight);
+            if (SetProperty(ref _height, clamped))
+                OnPropertyChanged(nameof(RenderHeight));
+        }
+    }
+
+    public bool IsHidden
+    {
+        get => _isHidden;
+        set
+        {
+            if (SetProperty(ref _isHidden, value))
+                OnPropertyChanged(nameof(IsVisible));
+        }
+    }
+
+    public bool IsVisible => !_isHidden;
+
+    public bool IsCollapsed
+    {
+        get => _isCollapsed;
+        set
+        {
+            if (SetProperty(ref _isCollapsed, value))
+            {
+                OnPropertyChanged(nameof(IsExpanded));
+                OnPropertyChanged(nameof(RenderHeight));
+            }
+        }
+    }
+
+    public bool IsExpanded => !_isCollapsed;
+    public double RenderHeight => _isCollapsed ? CollapsedHeight : _height;
+
+    public int ZIndex
+    {
+        get => _zIndex;
+        set => SetProperty(ref _zIndex, value);
+    }
+
+    public int Count
+    {
+        get => _count;
+        set => SetProperty(ref _count, value);
+    }
+
+    public double PixelLeft
+    {
+        get => _pixelLeft;
+        private set => SetProperty(ref _pixelLeft, value);
+    }
+
+    public double PixelWidth
+    {
+        get => _pixelWidth;
+        private set => SetProperty(ref _pixelWidth, value);
+    }
+
+    public void UpdatePixelBounds(double canvasWidth)
+    {
+        var effectiveCanvas = Math.Max(640, canvasWidth);
+        var colW = effectiveCanvas / TotalColumns;
+        PixelLeft = Math.Round(_column * colW);
+        var rawWidth = Math.Round(_columnSpan * colW) - 12;
+        PixelWidth = Math.Max(180, rawWidth);
+    }
+
+    public void ApplyFromModel(DashboardWidgetLayout model)
+    {
+        ColumnSpan = model.ColumnSpan > 0 ? model.ColumnSpan : 12;
+        Column = model.Column;
+        PosY = model.PosY;
+        Height = model.Height >= MinHeight ? model.Height : 288;
+        IsHidden = model.IsHidden;
+        IsCollapsed = model.IsCollapsed;
+        ZIndex = model.ZIndex > 0 ? model.ZIndex : 1;
+    }
+
+    public DashboardWidgetLayout ToModel() => new()
+    {
+        WidgetId = WidgetId,
+        Column = Column,
+        ColumnSpan = ColumnSpan,
+        PosY = PosY,
+        Height = Height,
+        IsHidden = IsHidden,
+        IsCollapsed = IsCollapsed,
+        ZIndex = ZIndex
+    };
+}
+
 public class DashboardViewModel : ObservableObject
 {
+    public const string ActiveWidgetId = "active";
+    public const string MaintenanceWidgetId = "maintenance";
+    public const string PaymentsWidgetId = "payments";
+    public const string PinnedWidgetId = "pinned";
+
     private static readonly CultureInfo TrCulture = new("tr-TR");
+    private static readonly StringComparer TrComparer = StringComparer.Create(TrCulture, ignoreCase: true);
+
     private readonly AjandaRepository _repo;
     private readonly SettingsStore? _settingsStore;
     private readonly Action<string, bool> _openItemCallback;
-    private readonly Action<NoteTemplate> _useTemplateCallback;
     private readonly Action _openPaymentsCallback;
     private readonly Action _addPaymentCallback;
-    private readonly Action _addTemplateCallback;
 
     private string _todayHeaderText = string.Empty;
     private int _activeProjectCount;
@@ -37,6 +193,11 @@ public class DashboardViewModel : ObservableObject
     private string _monthlyTotalText = string.Empty;
     private string _monthlyRemainingHint = string.Empty;
 
+    private bool _isEditMode;
+    private bool _showStatsBar = true;
+    private double _canvasViewportWidth = 1040;
+    private double _canvasHeight = 680;
+
     public string TodayHeaderText { get => _todayHeaderText; set => SetProperty(ref _todayHeaderText, value); }
     public int ActiveProjectCount { get => _activeProjectCount; set => SetProperty(ref _activeProjectCount, value); }
     public int MaintenanceDueCount { get => _maintenanceDueCount; set => SetProperty(ref _maintenanceDueCount, value); }
@@ -45,10 +206,88 @@ public class DashboardViewModel : ObservableObject
     public string MonthlyTotalText { get => _monthlyTotalText; set => SetProperty(ref _monthlyTotalText, value); }
     public string MonthlyRemainingHint { get => _monthlyRemainingHint; set => SetProperty(ref _monthlyRemainingHint, value); }
 
+    public bool IsEditMode
+    {
+        get => _isEditMode;
+        set
+        {
+            if (SetProperty(ref _isEditMode, value))
+            {
+                OnPropertyChanged(nameof(IsNotEditMode));
+                OnPropertyChanged(nameof(HasHiddenWidgets));
+            }
+        }
+    }
+
+    public bool IsNotEditMode => !_isEditMode;
+
+    public bool ShowStatsBar
+    {
+        get => _showStatsBar;
+        set
+        {
+            if (SetProperty(ref _showStatsBar, value))
+            {
+                OnPropertyChanged(nameof(StatsToggleButtonText));
+                SaveLayoutToSettings();
+            }
+        }
+    }
+
+    public string StatsToggleButtonText => ShowStatsBar ? "Üst Sayaçlar: Görünür" : "Üst Sayaçlar: Gizli";
+
+    public double CanvasViewportWidth
+    {
+        get => _canvasViewportWidth;
+        private set => SetProperty(ref _canvasViewportWidth, value);
+    }
+
+    public double CanvasHeight
+    {
+        get => _canvasHeight;
+        private set => SetProperty(ref _canvasHeight, value);
+    }
+
+    // The 4 customizable proportional snap-grid Dashboard cards
+    public DashboardWidgetState ActiveWidget { get; } = new()
+    {
+        WidgetId = ActiveWidgetId,
+        Title = "Aktif Projeler & Görevler",
+        CompactLabel = "Aktif Proje",
+        AccentHex = "#D97757"
+    };
+
+    public DashboardWidgetState MaintenanceWidget { get; } = new()
+    {
+        WidgetId = MaintenanceWidgetId,
+        Title = "Güncelleme Kontrolü Gelenler",
+        CompactLabel = "Kontrol Bekleyen",
+        AccentHex = "#E2A478"
+    };
+
+    public DashboardWidgetState PaymentsWidget { get; } = new()
+    {
+        WidgetId = PaymentsWidgetId,
+        Title = "Yaklaşan Ödemeler & Abonelikler",
+        CompactLabel = "Yaklaşan Ödeme",
+        AccentHex = "#6FA8DC"
+    };
+
+    public DashboardWidgetState PinnedWidget { get; } = new()
+    {
+        WidgetId = PinnedWidgetId,
+        Title = "Sabitlenenler",
+        CompactLabel = "Sabitlenen",
+        AccentHex = "#5BB98B"
+    };
+
+    public IReadOnlyList<DashboardWidgetState> AllWidgets { get; }
+    public ObservableCollection<DashboardWidgetState> HiddenWidgets { get; } = new();
+    public bool HasHiddenWidgets => HiddenWidgets.Count > 0;
+
     public ObservableCollection<DashboardProjectRow> ActiveItems { get; } = new();
     public ObservableCollection<MaintenanceDueItem> MaintenanceDueItems { get; } = new();
     public ObservableCollection<PaymentItem> UpcomingPayments { get; } = new();
-    public ObservableCollection<NoteTemplate> QuickTemplates { get; } = new();
     public ObservableCollection<PinnedShortcutViewModel> PinnedShortcuts { get; } = new();
 
     public ICommand OpenProjectRowCommand { get; }
@@ -58,26 +297,30 @@ public class DashboardViewModel : ObservableObject
     public ICommand MarkPaymentPaidCommand { get; }
     public ICommand OpenPaymentsTabCommand { get; }
     public ICommand AddPaymentCommand { get; }
-    public ICommand UseTemplateCommand { get; }
-    public ICommand AddTemplateCommand { get; }
     public ICommand OpenPinnedCommand { get; }
+
+    public ICommand ToggleEditModeCommand { get; }
+    public ICommand SaveEditModeCommand { get; }
+    public ICommand ResetLayoutCommand { get; }
+    public ICommand ToggleStatsBarCommand { get; }
+    public ICommand ToggleWidgetCollapsedCommand { get; }
+    public ICommand HideWidgetCommand { get; }
+    public ICommand ShowWidgetCommand { get; }
 
     public DashboardViewModel(
         AjandaRepository repo,
         Action<string, bool> openItemCallback,
-        Action<NoteTemplate> useTemplateCallback,
         Action openPaymentsCallback,
         Action addPaymentCallback,
-        Action addTemplateCallback,
         SettingsStore? settingsStore = null)
     {
         _repo = repo;
         _settingsStore = settingsStore;
         _openItemCallback = openItemCallback;
-        _useTemplateCallback = useTemplateCallback;
         _openPaymentsCallback = openPaymentsCallback;
         _addPaymentCallback = addPaymentCallback;
-        _addTemplateCallback = addTemplateCallback;
+
+        AllWidgets = new[] { ActiveWidget, MaintenanceWidget, PaymentsWidget, PinnedWidget };
 
         OpenProjectRowCommand = new RelayCommand<DashboardProjectRow>(row =>
         {
@@ -109,31 +352,164 @@ public class DashboardViewModel : ObservableObject
 
         OpenPaymentsTabCommand = new RelayCommand(() => _openPaymentsCallback());
         AddPaymentCommand = new RelayCommand(() => _addPaymentCallback());
-        UseTemplateCommand = new RelayCommand<NoteTemplate>(tpl =>
-        {
-            if (tpl != null) _useTemplateCallback(tpl);
-        });
-        AddTemplateCommand = new RelayCommand(() => _addTemplateCallback());
         OpenPinnedCommand = new RelayCommand<PinnedShortcutViewModel>(pin =>
         {
             if (pin != null) _openItemCallback(pin.Id, pin.IsCategory);
         });
 
+        ToggleEditModeCommand = new RelayCommand(() => IsEditMode = !IsEditMode);
+        SaveEditModeCommand = new RelayCommand(() =>
+        {
+            SaveLayoutToSettings();
+            IsEditMode = false;
+        });
+        ResetLayoutCommand = new RelayCommand(ResetLayoutToDefault);
+        ToggleStatsBarCommand = new RelayCommand(() => ShowStatsBar = !ShowStatsBar);
+        ToggleWidgetCollapsedCommand = new RelayCommand<string>(ToggleWidgetCollapsed);
+        HideWidgetCommand = new RelayCommand<string>(HideWidget);
+        ShowWidgetCommand = new RelayCommand<string>(ShowWidget);
+
+        ReloadLayoutFromSettings();
         Refresh();
+    }
+
+    public static List<DashboardWidgetLayout> CreateDefaultLayouts() => new()
+    {
+        new() { WidgetId = ActiveWidgetId, Column = 0, ColumnSpan = 14, PosY = 0, Height = 288, ZIndex = 1 },
+        new() { WidgetId = MaintenanceWidgetId, Column = 14, ColumnSpan = 10, PosY = 0, Height = 288, ZIndex = 2 },
+        new() { WidgetId = PaymentsWidgetId, Column = 0, ColumnSpan = 14, PosY = 304, Height = 288, ZIndex = 3 },
+        new() { WidgetId = PinnedWidgetId, Column = 14, ColumnSpan = 10, PosY = 304, Height = 208, ZIndex = 4 }
+    };
+
+    public DashboardWidgetState? GetWidget(string? widgetId)
+        => AllWidgets.FirstOrDefault(w => string.Equals(w.WidgetId, widgetId, StringComparison.OrdinalIgnoreCase));
+
+    public void ReloadLayoutFromSettings()
+    {
+        var defaults = CreateDefaultLayouts().ToDictionary(x => x.WidgetId);
+        var settings = _settingsStore?.Load();
+        _showStatsBar = settings?.ShowDashboardStats ?? true;
+        OnPropertyChanged(nameof(ShowStatsBar));
+        OnPropertyChanged(nameof(StatsToggleButtonText));
+
+        var savedMap = (settings?.DashboardLayout ?? new List<DashboardWidgetLayout>())
+            .Where(x => !string.IsNullOrWhiteSpace(x.WidgetId))
+            .GroupBy(x => x.WidgetId)
+            .ToDictionary(g => g.Key, g => g.Last());
+
+        foreach (var w in AllWidgets)
+        {
+            if (savedMap.TryGetValue(w.WidgetId, out var saved))
+                w.ApplyFromModel(saved);
+            else if (defaults.TryGetValue(w.WidgetId, out var def))
+                w.ApplyFromModel(def);
+        }
+
+        SyncHiddenWidgetsList();
+        RecalculateWidgetBounds();
+    }
+
+    public void ResetLayoutToDefault()
+    {
+        var defaults = CreateDefaultLayouts().ToDictionary(x => x.WidgetId);
+        foreach (var w in AllWidgets)
+            w.ApplyFromModel(defaults[w.WidgetId]);
+
+        _showStatsBar = true;
+        OnPropertyChanged(nameof(ShowStatsBar));
+        OnPropertyChanged(nameof(StatsToggleButtonText));
+        SyncHiddenWidgetsList();
+        RecalculateWidgetBounds();
+        SaveLayoutToSettings();
+    }
+
+    public void UpdateViewportWidth(double availableWidth)
+    {
+        // Cap width nicely so huge ultrawide monitors keep balanced, readable proportions
+        var clamped = Math.Clamp(availableWidth, 640, 1520);
+        if (Math.Abs(clamped - _canvasViewportWidth) > 0.5)
+        {
+            CanvasViewportWidth = clamped;
+            RecalculateWidgetBounds();
+        }
+    }
+
+    public void RecalculateWidgetBounds()
+    {
+        double maxBottom = 560;
+        foreach (var w in AllWidgets)
+        {
+            w.UpdatePixelBounds(_canvasViewportWidth);
+            if (w.IsVisible)
+                maxBottom = Math.Max(maxBottom, w.PosY + w.RenderHeight + 48);
+        }
+        CanvasHeight = maxBottom;
+    }
+
+    public void BringWidgetToFront(DashboardWidgetState widget)
+    {
+        var maxZ = AllWidgets.Max(w => w.ZIndex);
+        if (widget.ZIndex < maxZ || maxZ == 0)
+            widget.ZIndex = maxZ + 1;
+    }
+
+    public void ToggleWidgetCollapsed(string? widgetId)
+    {
+        var w = GetWidget(widgetId);
+        if (w == null) return;
+        w.IsCollapsed = !w.IsCollapsed;
+        RecalculateWidgetBounds();
+        SaveLayoutToSettings();
+    }
+
+    public void HideWidget(string? widgetId)
+    {
+        var w = GetWidget(widgetId);
+        if (w == null) return;
+        w.IsHidden = true;
+        SyncHiddenWidgetsList();
+        RecalculateWidgetBounds();
+        SaveLayoutToSettings();
+    }
+
+    public void ShowWidget(string? widgetId)
+    {
+        var w = GetWidget(widgetId);
+        if (w == null) return;
+        w.IsHidden = false;
+        BringWidgetToFront(w);
+        SyncHiddenWidgetsList();
+        RecalculateWidgetBounds();
+        SaveLayoutToSettings();
+    }
+
+    public void SaveLayoutToSettings()
+    {
+        if (_settingsStore == null) return;
+        var s = _settingsStore.Load();
+        s.ShowDashboardStats = ShowStatsBar;
+        s.DashboardLayout = AllWidgets.Select(w => w.ToModel()).ToList();
+        _settingsStore.Save(s);
+    }
+
+    private void SyncHiddenWidgetsList()
+    {
+        HiddenWidgets.Clear();
+        foreach (var w in AllWidgets.Where(x => x.IsHidden))
+            HiddenWidgets.Add(w);
+        OnPropertyChanged(nameof(HasHiddenWidgets));
     }
 
     public void Refresh()
     {
         var today = DateTime.Today;
-        var dateLabel = today.ToString("d MMMM yyyy, dddd", TrCulture);
-        TodayHeaderText = $"{dateLabel} • Genel Bakış";
+        TodayHeaderText = today.ToString("d MMMM yyyy, dddd", TrCulture);
 
         var categories = _repo.GetAllCategories();
         var catMap = categories.ToDictionary(c => c.Id);
         var notes = _repo.GetAllNotes();
         var payments = _repo.GetAllPayments();
 
-        // Active projects & tasks list (no completed items, no quick-complete checkbox)
         var activeRows = new List<DashboardProjectRow>();
 
         foreach (var cat in categories)
@@ -206,7 +582,7 @@ public class DashboardViewModel : ObservableObject
         MaintenanceDueItems.Clear();
         foreach (var m in dueList) MaintenanceDueItems.Add(m);
 
-        // Upcoming Payments (unpaid, ordered by soonest)
+        // Upcoming Payments
         var unpaidPayments = payments.Where(p => !p.IsPaid).OrderBy(p => p.DueDate).ToList();
         UpcomingPayments.Clear();
         foreach (var p in unpaidPayments.Take(5)) UpcomingPayments.Add(p);
@@ -229,14 +605,9 @@ public class DashboardViewModel : ObservableObject
             ? $"Kalan: {monthRemaining:N0} TL"
             : string.Empty;
 
-        // Show ALL templates so user-created templates appear right away
-        QuickTemplates.Clear();
-        foreach (var t in _repo.GetAllTemplates())
-            QuickTemplates.Add(t);
-
-        // Pinned shortcuts
+        // Pinned shortcuts (sorted A-Z)
         PinnedShortcuts.Clear();
-        foreach (var c in categories.Where(x => x.IsPinned))
+        foreach (var c in categories.Where(x => x.IsPinned).OrderBy(x => x.Name, TrComparer))
         {
             PinnedShortcuts.Add(new PinnedShortcutViewModel
             {
@@ -248,25 +619,30 @@ public class DashboardViewModel : ObservableObject
                 Status = c.Status
             });
         }
-        foreach (var n in notes.Where(x => x.IsPinned))
+        foreach (var n in notes.Where(x => x.IsPinned).OrderBy(x => x.Title, TrComparer))
         {
             PinnedShortcuts.Add(new PinnedShortcutViewModel
             {
                 Id = n.Id,
                 IsCategory = false,
-                Title = n.Title,
+                Title = string.IsNullOrWhiteSpace(n.Title) ? "Başlıksız Not" : n.Title,
                 IconKey = n.IconKey,
                 ColorHex = n.ColorHex,
                 Status = n.Status
             });
         }
 
-        // Top 4 counters
+        // Top 4 counters + compact pill widget counts
         ActiveProjectCount = notes.Count(n => n.Status is ItemStatus.InProgress or ItemStatus.Maintenance)
             + categories.Count(c => c.Status is ItemStatus.InProgress or ItemStatus.Maintenance);
         MaintenanceDueCount = dueList.Count;
         UpcomingPaymentCount = unpaidPayments.Count(p => p.DaysUntilDue <= 30);
         CompletedCount = notes.Count(n => n.Status == ItemStatus.Completed || (n.IsTask && n.IsTaskCompleted))
             + categories.Count(c => c.Status == ItemStatus.Completed);
+
+        ActiveWidget.Count = ActiveItems.Count;
+        MaintenanceWidget.Count = MaintenanceDueCount;
+        PaymentsWidget.Count = UpcomingPaymentCount;
+        PinnedWidget.Count = PinnedShortcuts.Count;
     }
 }

@@ -13,6 +13,7 @@ public partial class App : System.Windows.Application
     private Mutex? _singleInstanceMutex;
     private TrayService? _trayService;
     private SchedulerService? _scheduler;
+    private VoiceDictationService? _voiceService;
     private MainWindow? _mainWindow;
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -44,16 +45,19 @@ public partial class App : System.Windows.Application
 
         var startInTray = e.Args.Any(a => a.Equals("--tray", StringComparison.OrdinalIgnoreCase));
 
+        var paths = new AppPaths();
+        var settingsStore = new SettingsStore(paths);
+        var settings = settingsStore.Load();
+
+        // Apply saved Kömür & Kâğıt Dark/Light theme before showing splash & main window
+        ThemeManager.ApplyTheme(settings.ThemeMode);
+
         // Show sleek startup splash card
         var splash = new SplashWindow();
         splash.SetStatus(startInTray ? "Arka planda başlatılıyor..." : "Uygulama başlatılıyor...");
         splash.Show();
 
         var sw = System.Diagnostics.Stopwatch.StartNew();
-
-        var paths = new AppPaths();
-        var settingsStore = new SettingsStore(paths);
-        var settings = settingsStore.Load();
 
         splash.SetStatus("Veritabanı hazırlanıyor...");
         var dbContext = new DatabaseContext(paths);
@@ -75,8 +79,9 @@ public partial class App : System.Windows.Application
         var notifications = new NotificationService(_trayService);
         var syncService = new GoogleDriveSyncService(paths, backupService, settingsStore);
         var updateService = new UpdateService();
+        _voiceService = new VoiceDictationService(paths, settingsStore);
 
-        var mainVm = new MainViewModel(paths, settingsStore, repo, media, backupService, syncService, notifications, updateService, ExitApplication);
+        var mainVm = new MainViewModel(paths, settingsStore, repo, media, backupService, syncService, notifications, updateService, ExitApplication, _voiceService);
         _mainWindow = new MainWindow(mainVm, settingsStore, repo);
         MainWindow = _mainWindow;
 
@@ -126,6 +131,7 @@ public partial class App : System.Windows.Application
 
     private void ExitApplication()
     {
+        _voiceService?.Dispose();
         _scheduler?.Dispose();
         _trayService?.Dispose();
         _mainWindow?.ForceClose();
@@ -134,6 +140,7 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _voiceService?.Dispose();
         _scheduler?.Dispose();
         _trayService?.Dispose();
         _singleInstanceMutex?.ReleaseMutex();

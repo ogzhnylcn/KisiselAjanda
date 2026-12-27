@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Windows.Input;
 using KisiselAjanda.Data;
 using KisiselAjanda.Models;
@@ -22,6 +23,8 @@ public class CategoryChildRow : ObservableObject
 
 public class CategoryViewModel : ObservableObject
 {
+    private static readonly StringComparer TrComparer = StringComparer.Create(new CultureInfo("tr-TR"), ignoreCase: true);
+
     private readonly AjandaRepository _repo;
     private readonly Action<string, bool> _openItemCallback;
     private readonly Action<string?> _createSubCategoryCallback;
@@ -33,7 +36,7 @@ public class CategoryViewModel : ObservableObject
     private CategoryItem _category = new();
     private string _breadcrumb = string.Empty;
     private CategoryViewMode _viewMode = CategoryViewMode.List;
-    private TreeSortMode _sortMode = TreeSortMode.StatusPriority;
+    private TreeSortMode _sortMode = TreeSortMode.NameAsc;
     private bool _canAddSubCategory = true;
 
     public string CategoryId => _category.Id;
@@ -238,14 +241,16 @@ public class CategoryViewModel : ObservableObject
         IEnumerable<CategoryChildRow> ordered = SortMode switch
         {
             TreeSortMode.StatusPriority => rows
-                .OrderBy(r => r.Status.GetSortPriority())
-                .ThenByDescending(r => r.IsCategory)
-                .ThenBy(r => r.Title),
-            TreeSortMode.NameAsc => rows
                 .OrderByDescending(r => r.IsCategory)
-                .ThenBy(r => r.Title),
+                .ThenBy(r => r.Status.GetSortPriority())
+                .ThenBy(r => r.Title, TrComparer),
+            TreeSortMode.UpdatedDesc => rows
+                .OrderByDescending(r => r.IsCategory)
+                .ThenByDescending(r => r.UpdatedAt)
+                .ThenBy(r => r.Title, TrComparer),
             _ => rows
-                .OrderByDescending(r => r.UpdatedAt)
+                .OrderByDescending(r => r.IsCategory)
+                .ThenBy(r => r.Title, TrComparer)
         };
 
         Items.Clear();

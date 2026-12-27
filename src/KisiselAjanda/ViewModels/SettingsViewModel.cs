@@ -18,6 +18,8 @@ public class SettingsViewModel : ObservableObject
     private readonly Action _onCloudRestored;
     private readonly UpdateService _updateService;
     private readonly Action<UpdateInfo>? _openUpdateDialogCallback;
+    private readonly Action<SidebarPosition>? _onSidebarPositionChanged;
+    private readonly VoiceDictationService _voiceService;
 
     private AppSettings _settings;
     private string _syncMessage = string.Empty;
@@ -25,6 +27,37 @@ public class SettingsViewModel : ObservableObject
     private string _updateStatusText = string.Empty;
     private bool _isCheckingUpdate;
     private UpdateInfo? _foundUpdate;
+    private bool _isWhisperDownloading;
+    private double _whisperDownloadPercent;
+    private string _whisperActionMessage = string.Empty;
+
+    public bool IsDarkTheme => _settings.ThemeMode == AppThemeMode.Dark;
+    public bool IsLightTheme => _settings.ThemeMode == AppThemeMode.Light;
+    public bool IsSidebarLeft => _settings.SidebarPosition == SidebarPosition.Left;
+    public bool IsSidebarRight => _settings.SidebarPosition == SidebarPosition.Right;
+
+    public bool IsWhisperBase => _settings.WhisperModel == WhisperModelKind.Base;
+    public bool IsWhisperSmall => _settings.WhisperModel == WhisperModelKind.Small;
+    public bool IsCurrentWhisperModelDownloaded => _voiceService.IsModelDownloaded(_settings.WhisperModel);
+    public string WhisperModelStatusText => _voiceService.GetModelStatusText(_settings.WhisperModel);
+
+    public bool IsWhisperDownloading
+    {
+        get => _isWhisperDownloading;
+        private set => SetProperty(ref _isWhisperDownloading, value);
+    }
+
+    public double WhisperDownloadPercent
+    {
+        get => _whisperDownloadPercent;
+        private set => SetProperty(ref _whisperDownloadPercent, value);
+    }
+
+    public string WhisperActionMessage
+    {
+        get => _whisperActionMessage;
+        set => SetProperty(ref _whisperActionMessage, value);
+    }
 
     public bool StartWithWindows
     {
@@ -103,6 +136,15 @@ public class SettingsViewModel : ObservableObject
 
     public ObservableCollection<BackupFileInfo> Backups { get; } = new();
 
+    public ICommand SetDarkThemeCommand { get; }
+    public ICommand SetLightThemeCommand { get; }
+    public ICommand SetSidebarLeftCommand { get; }
+    public ICommand SetSidebarRightCommand { get; }
+    public ICommand SelectWhisperBaseCommand { get; }
+    public ICommand SelectWhisperSmallCommand { get; }
+    public ICommand DownloadWhisperModelCommand { get; }
+    public ICommand DeleteWhisperModelCommand { get; }
+
     public ICommand BackupNowCommand { get; }
     public ICommand OpenDataFolderCommand { get; }
     public ICommand TestNotificationCommand { get; }
@@ -122,7 +164,9 @@ public class SettingsViewModel : ObservableObject
         NotificationService notifications,
         Action onCloudRestored,
         UpdateService? updateService = null,
-        Action<UpdateInfo>? openUpdateDialogCallback = null)
+        Action<UpdateInfo>? openUpdateDialogCallback = null,
+        Action<SidebarPosition>? onSidebarPositionChanged = null,
+        VoiceDictationService? voiceService = null)
     {
         _paths = paths;
         _settingsStore = settingsStore;
@@ -132,9 +176,20 @@ public class SettingsViewModel : ObservableObject
         _onCloudRestored = onCloudRestored;
         _updateService = updateService ?? new UpdateService();
         _openUpdateDialogCallback = openUpdateDialogCallback;
+        _onSidebarPositionChanged = onSidebarPositionChanged;
+        _voiceService = voiceService ?? new VoiceDictationService(paths, settingsStore);
 
         _settings = _settingsStore.Load();
         _settings.StartWithWindows = StartupService.IsEnabled();
+
+        SetDarkThemeCommand = new RelayCommand(() => SetTheme(AppThemeMode.Dark));
+        SetLightThemeCommand = new RelayCommand(() => SetTheme(AppThemeMode.Light));
+        SetSidebarLeftCommand = new RelayCommand(() => SetSidebarPosition(SidebarPosition.Left));
+        SetSidebarRightCommand = new RelayCommand(() => SetSidebarPosition(SidebarPosition.Right));
+        SelectWhisperBaseCommand = new RelayCommand(() => SetWhisperModel(WhisperModelKind.Base));
+        SelectWhisperSmallCommand = new RelayCommand(() => SetWhisperModel(WhisperModelKind.Small));
+        DownloadWhisperModelCommand = new RelayCommand(async () => await DownloadWhisperModelAsync(), () => !IsWhisperDownloading);
+        DeleteWhisperModelCommand = new RelayCommand(DeleteWhisperModel, () => !IsWhisperDownloading && IsCurrentWhisperModelDownloaded);
 
         BackupNowCommand = new RelayCommand(() =>
         {
@@ -175,6 +230,76 @@ public class SettingsViewModel : ObservableObject
         });
 
         RefreshBackups();
+    }
+
+    public void SetTheme(AppThemeMode mode)
+    {
+        if (_settings.ThemeMode == mode) return;
+        _settings.ThemeMode = mode;
+        Save();
+        ThemeManager.ApplyTheme(mode);
+        OnPropertyChanged(nameof(IsDarkTheme));
+        OnPropertyChanged(nameof(IsLightTheme));
+    }
+
+    public void SetSidebarPosition(SidebarPosition pos)
+    {
+        if (_settings.SidebarPosition == pos) return;
+        _settings.SidebarPosition = pos;
+        Save();
+        _onSidebarPositionChanged?.Invoke(pos);
+        OnPropertyChanged(nameof(IsSidebarLeft));
+        OnPropertyChanged(nameof(IsSidebarRight));
+    }
+
+    public void SetWhisperModel(WhisperModelKind kind)
+    {
+        if (_settings.WhisperModel == kind) return;
+        _settings.WhisperModel = kind;
+        Save();
+        WhisperActionMessage = string.Empty;
+        NotifyWhisperProps();
+    }
+
+    private async Task DownloadWhisperModelAsync()
+    {
+        IsWhisperDownloading = true;
+        WhisperDownloadPercent = 0;
+        WhisperActionMessage = "Model indiriliyor...";
+        try
+        {
+            var progress = new Progress<double>(pct =>
+            {
+                WhisperDownloadPercent = pct;
+                WhisperActionMessage = $"Model indiriliyor... %{(int)Math.Round(pct)}";
+            });
+            await _voiceService.DownloadModelAsync(_settings.WhisperModel, progress);
+            WhisperActionMessage = "Whisper modeli hazır ✓";
+        }
+        catch (Exception ex)
+        {
+            WhisperActionMessage = $"İndirme hatası: {ex.Message}";
+        }
+        finally
+        {
+            IsWhisperDownloading = false;
+            NotifyWhisperProps();
+        }
+    }
+
+    private void DeleteWhisperModel()
+    {
+        _voiceService.DeleteModel(_settings.WhisperModel);
+        WhisperActionMessage = "Seçili ses modeli silindi.";
+        NotifyWhisperProps();
+    }
+
+    private void NotifyWhisperProps()
+    {
+        OnPropertyChanged(nameof(IsWhisperBase));
+        OnPropertyChanged(nameof(IsWhisperSmall));
+        OnPropertyChanged(nameof(IsCurrentWhisperModelDownloaded));
+        OnPropertyChanged(nameof(WhisperModelStatusText));
     }
 
     private async Task CheckUpdatesAsync()
@@ -233,7 +358,7 @@ public class SettingsViewModel : ObservableObject
                     SyncMessage = syncRes.StatusMessage;
                 }
 
-                NotifyDriveProps();
+                NotifyAllAppearanceAndDrive();
             }
         }
         finally
@@ -271,14 +396,26 @@ public class SettingsViewModel : ObservableObject
         try
         {
             var res = await _syncService.RestoreFromCloudAsync();
+            _settings = _settingsStore.Load();
             SyncMessage = res.StatusMessage;
             if (res.Success) _onCloudRestored();
             RefreshBackups();
+            NotifyAllAppearanceAndDrive();
         }
         finally
         {
             IsSyncBusy = false;
         }
+    }
+
+    private void NotifyAllAppearanceAndDrive()
+    {
+        OnPropertyChanged(nameof(IsDarkTheme));
+        OnPropertyChanged(nameof(IsLightTheme));
+        OnPropertyChanged(nameof(IsSidebarLeft));
+        OnPropertyChanged(nameof(IsSidebarRight));
+        NotifyWhisperProps();
+        NotifyDriveProps();
     }
 
     private void NotifyDriveProps()

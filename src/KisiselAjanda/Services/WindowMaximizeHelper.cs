@@ -1,20 +1,22 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
 
 namespace KisiselAjanda.Services;
 
 /// <summary>
-/// Configures modern Windows 10/11 DWM dark chrome + proper maximize bounds:
-/// 1) Enables DWM dark frame & rounded corners so legacy Win32 classic buttons never paint on Aero Snap or taskbar hover.
+/// Configures modern Windows 10/11 DWM frame (Dark &amp; Light theme aware) and exact maximize bounds:
+/// 1) Enables DWM dark/light frame &amp; rounded corners so legacy Win32 chrome never paints over WindowChrome.
 /// 2) Suppresses legacy non-client GDI repaint on WM_NCACTIVATE.
-/// 3) Respects taskbar work area AND leaves a 2px reveal strip when taskbar is auto-hidden
-///    so auto-hide pops up smoothly AND Windows Focus Assist allows Toast notifications when maximized.
+/// 3) Respects taskbar work area AND measures exact physical window-vs-work-area overhang when maximized
+///    so custom WindowChrome content never clips underneath the Windows taskbar at any DPI or monitor setup.
 /// </summary>
 public static class WindowMaximizeHelper
 {
     private const int WM_GETMINMAXINFO = 0x0024;
     private const int WM_NCACTIVATE = 0x0086;
+    private const int WM_WINDOWPOSCHANGED = 0x0047;
     private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
     private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
     private const int DWMWA_BORDER_COLOR = 34;
@@ -29,28 +31,71 @@ public static class WindowMaximizeHelper
     private const uint ABE_RIGHT = 2;
     private const uint ABE_BOTTOM = 3;
 
-    public static void Attach(Window window)
+    public static void Attach(Window window, Action<Thickness>? onMaximizedInsetChanged = null)
     {
+        void RefreshInset()
+        {
+            if (onMaximizedInsetChanged == null) return;
+            onMaximizedInsetChanged(ComputeMaximizedInset(window));
+        }
+
         window.SourceInitialized += (_, _) =>
         {
             var handle = new WindowInteropHelper(window).Handle;
-            ApplyDwmDarkFrame(handle);
-            HwndSource.FromHwnd(handle)?.AddHook(WndProc);
+            ApplyDwmTheme(handle, ThemeManager.IsDark);
+            HwndSource.FromHwnd(handle)?.AddHook((IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled) =>
+            {
+                if (msg == WM_GETMINMAXINFO)
+                {
+                    ApplyMinMaxInfo(hwnd, lParam);
+                    handled = true;
+                    return IntPtr.Zero;
+                }
+
+                if (msg == WM_NCACTIVATE)
+                {
+                    handled = true;
+                    return DefWindowProc(hwnd, msg, wParam, new IntPtr(-1));
+                }
+
+                if (msg == WM_WINDOWPOSCHANGED && onMaximizedInsetChanged != null)
+                {
+                    window.Dispatcher.BeginInvoke(RefreshInset);
+                }
+
+                return IntPtr.Zero;
+            });
+            RefreshInset();
+        };
+
+        window.StateChanged += (_, _) => window.Dispatcher.BeginInvoke(RefreshInset);
+        window.SizeChanged += (_, _) =>
+        {
+            if (window.WindowState == WindowState.Maximized)
+                RefreshInset();
         };
     }
 
-    private static void ApplyDwmDarkFrame(IntPtr hwnd)
+    public static void ApplyDwmTheme(Window window, bool isDark)
+    {
+        var handle = new WindowInteropHelper(window).Handle;
+        if (handle != IntPtr.Zero)
+            ApplyDwmTheme(handle, isDark);
+    }
+
+    private static void ApplyDwmTheme(IntPtr hwnd, bool isDark)
     {
         try
         {
-            int darkMode = 1;
+            int darkMode = isDark ? 1 : 0;
             DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref darkMode, sizeof(int));
 
             int cornerPref = DWMWCP_ROUND;
             DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref cornerPref, sizeof(int));
 
-            // Subtle dark slate border (#252F42 in COLORREF 0x00BBGGRR)
-            int borderColor = 0x00422F25;
+            // Kömür & Kâğıt subtle border in COLORREF (0x00BBGGRR):
+            // Dark: #2B2B29 -> 0x00292B2B | Light: #DBD8CF -> 0x00CFD8DB
+            int borderColor = isDark ? 0x00292B2B : 0x00CFD8DB;
             DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref borderColor, sizeof(int));
         }
         catch
@@ -59,24 +104,64 @@ public static class WindowMaximizeHelper
         }
     }
 
-    private static IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    /// <summary>
+    /// Computes the exact DIP inset needed on the root container when maximized so the client
+    /// content aligns flush with the monitor work area and never hides beneath the taskbar.
+    /// </summary>
+    public static Thickness ComputeMaximizedInset(Window window)
     {
-        if (msg == WM_GETMINMAXINFO)
+        if (window.WindowState != WindowState.Maximized)
+            return new Thickness(0);
+
+        var hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == IntPtr.Zero)
+            return new Thickness(0);
+
+        var monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        if (monitor == IntPtr.Zero)
+            return new Thickness(0);
+
+        var monitorInfo = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+        if (!GetMonitorInfo(monitor, ref monitorInfo))
+            return new Thickness(0);
+
+        var rcWork = monitorInfo.rcWork;
+        var dpi = VisualTreeHelper.GetDpi(window);
+        double scaleX = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1.0;
+        double scaleY = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1.0;
+
+        // Measure the actual screen coordinates of the WPF client surface (exact area where RootBorder renders)
+        RECT surfaceRect;
+        if (GetClientRect(hwnd, out var rcClient))
         {
-            ApplyMinMaxInfo(hwnd, lParam);
-            handled = true;
-            return IntPtr.Zero;
+            var topLeft = new POINT { X = rcClient.Left, Y = rcClient.Top };
+            var bottomRight = new POINT { X = rcClient.Right, Y = rcClient.Bottom };
+            if (ClientToScreen(hwnd, ref topLeft) && ClientToScreen(hwnd, ref bottomRight))
+            {
+                surfaceRect = new RECT
+                {
+                    Left = topLeft.X,
+                    Top = topLeft.Y,
+                    Right = bottomRight.X,
+                    Bottom = bottomRight.Y
+                };
+            }
+            else if (!GetWindowRect(hwnd, out surfaceRect))
+            {
+                return new Thickness(0);
+            }
+        }
+        else if (!GetWindowRect(hwnd, out surfaceRect))
+        {
+            return new Thickness(0);
         }
 
-        if (msg == WM_NCACTIVATE)
-        {
-            // Passing -1 as lParam updates activation state WITHOUT letting DefWindowProc
-            // paint legacy Win32 classic titlebar buttons or divider lines over custom WindowChrome.
-            handled = true;
-            return DefWindowProc(hwnd, msg, wParam, new IntPtr(-1));
-        }
+        double left = Math.Max(0, rcWork.Left - surfaceRect.Left) / scaleX;
+        double top = Math.Max(0, rcWork.Top - surfaceRect.Top) / scaleY;
+        double right = Math.Max(0, surfaceRect.Right - rcWork.Right) / scaleX;
+        double bottom = Math.Max(0, surfaceRect.Bottom - rcWork.Bottom) / scaleY;
 
-        return IntPtr.Zero;
+        return new Thickness(Math.Ceiling(left), Math.Ceiling(top), Math.Ceiling(right), Math.Ceiling(bottom));
     }
 
     private static void ApplyMinMaxInfo(IntPtr hwnd, IntPtr lParam)
@@ -203,6 +288,15 @@ public static class WindowMaximizeHelper
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool GetWindowRect(IntPtr hwnd, out RECT lpRect);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool GetClientRect(IntPtr hwnd, out RECT lpRect);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool ClientToScreen(IntPtr hwnd, ref POINT lpPoint);
 
     [DllImport("user32.dll")]
     private static extern IntPtr DefWindowProc(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);

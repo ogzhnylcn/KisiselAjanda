@@ -52,6 +52,24 @@ public enum TreeSortMode
     UpdatedDesc = 3
 }
 
+public enum AppThemeMode
+{
+    Dark = 0,
+    Light = 1
+}
+
+public enum SidebarPosition
+{
+    Left = 0,
+    Right = 1
+}
+
+public enum WhisperModelKind
+{
+    Base = 0,
+    Small = 1
+}
+
 public static class EnumExtensions
 {
     public static string ToDisplayName(this ItemStatus status) => status switch

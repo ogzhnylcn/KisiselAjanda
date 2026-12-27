@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="İkon ve Renk Seç" Width="540" Height="520"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        Background="{StaticResource BgWindowBrush}" Foreground="{StaticResource TextPrimaryBrush}"
+        Background="{DynamicResource BgWindowBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
         FontFamily="{StaticResource UiFont}">
     <Grid Margin="18">
         <Grid.RowDefinitions>
@@ -16,8 +16,8 @@
 
         <!-- Search & Preview -->
         <DockPanel Grid.Row="0" Margin="0,0,0,12">
-            <Border DockPanel.Dock="Left" Width="42" Height="42" CornerRadius="8" Background="{StaticResource BgCardBrush}"
-                    BorderBrush="{StaticResource BorderCardBrush}" BorderThickness="1" Margin="0,0,12,0">
+            <Border DockPanel.Dock="Left" Width="42" Height="42" CornerRadius="8" Background="{DynamicResource BgCardBrush}"
+                    BorderBrush="{DynamicResource BorderCardBrush}" BorderThickness="1" Margin="0,0,12,0">
                 <Path x:Name="PreviewPath" StrokeThickness="2" Width="22" Height="22" Stretch="Uniform" />
             </Border>
             <TextBox x:Name="SearchBox" Style="{StaticResource DarkTextBoxStyle}" VerticalAlignment="Center"
@@ -26,7 +26,7 @@
 
         <!-- Color Palette -->
         <StackPanel Grid.Row="1" Margin="0,0,0,12">
-            <TextBlock Text="Renk Seçimi" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" Margin="0,0,0,6" />
+            <TextBlock Text="Renk Seçimi" Foreground="{DynamicResource TextMutedBrush}" FontSize="11.5" Margin="0,0,0,6" />
             <ItemsControl x:Name="ColorItems">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -39,7 +39,7 @@
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
                                     <Border Background="{Binding Converter={StaticResource HexToBrush}}" CornerRadius="14"
-                                            BorderBrush="{StaticResource BorderCardBrush}" BorderThickness="2" />
+                                            BorderBrush="{DynamicResource BorderCardBrush}" BorderThickness="2" />
                                 </ControlTemplate>
                             </Button.Template>
                         </Button>
@@ -64,7 +64,7 @@
         </ItemsControl>
 
         <!-- Icons Grid -->
-        <Border Grid.Row="3" Background="{StaticResource BgSidebarBrush}" BorderBrush="{StaticResource BorderSubtleBrush}"
+        <Border Grid.Row="3" Background="{DynamicResource BgSidebarBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
                 BorderThickness="1" CornerRadius="8" Padding="8">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <ItemsControl x:Name="IconsGrid">
@@ -79,9 +79,9 @@
                                     Padding="4" Click="IconButton_Click" Tag="{Binding Key}" ToolTip="{Binding Name}">
                                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <Path Data="{Binding Key, Converter={StaticResource IconKeyToGeometry}}"
-                                          Stroke="{StaticResource TextPrimaryBrush}" StrokeThickness="1.7"
+                                          Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.7"
                                           Width="20" Height="20" Stretch="Uniform" HorizontalAlignment="Center" />
-                                    <TextBlock Text="{Binding Name}" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}"
+                                    <TextBlock Text="{Binding Name}" FontSize="10.5" Foreground="{DynamicResource TextMutedBrush}"
                                                Margin="0,6,0,0" TextTrimming="CharacterEllipsis" MaxWidth="74" HorizontalAlignment="Center" />
                                 </StackPanel>
                             </Button>

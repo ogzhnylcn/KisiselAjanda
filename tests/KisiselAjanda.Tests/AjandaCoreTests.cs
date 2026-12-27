@@ -340,41 +340,34 @@ public class AjandaCoreTests : IDisposable
                 Assert.Equal(220, droppedPdfBlock.PosY);
                 Assert.StartsWith("Media/pdf_", droppedPdfBlock.ImageRelativePath);
 
-                // Also verify untouched template draft is NOT saved when closed without editing
-                mainVm.CreateNoteFromTemplate(_repo.GetAllTemplates().First());
-                var untouchedTplTab = mainVm.SelectedTab!;
-                Assert.Single(_repo.GetAllNotes()); // still only editedNoteVm
-                mainVm.CloseTab(untouchedTplTab);
-                Assert.Single(_repo.GetAllNotes()); // not saved!
+                // Create a second uncategorized note and verify 'Kategorize Edilmemiş' sits at the BOTTOM of CategoryTree
+                mainVm.CreateNewNote(null);
+                var secondUncatVm = (ViewModels.NoteEditorViewModel)mainVm.SelectedTab!.Content;
+                secondUncatVm.Blocks[0].Content = "İkinci kategorisiz not";
+                secondUncatVm.SaveImmediately();
 
-                // Now open template draft and edit it -> saves and joins 'Kategorize Edilmemiş (2)'
-                mainVm.CreateNoteFromTemplate(_repo.GetAllTemplates().First());
-                var editedTplVm = (ViewModels.NoteEditorViewModel)mainVm.SelectedTab!.Content;
-                editedTplVm.Blocks[0].Content += " düzenlendi";
-                editedTplVm.SaveImmediately();
-                var uncatGroup = mainVm.CategoryTree.FirstOrDefault(n => n.IsVirtualGroup);
+                var uncatGroup = mainVm.CategoryTree.LastOrDefault();
                 Assert.NotNull(uncatGroup);
-                Assert.Contains("Kategorize Edilmemiş", uncatGroup!.Title);
+                Assert.True(uncatGroup!.IsVirtualGroup, "'Kategorize Edilmemiş' must appear at the bottom of the category tree.");
+                Assert.Equal("Kategorize Edilmemiş", uncatGroup.Title);
                 Assert.Equal(2, uncatGroup.Children.Count);
 
-                // Exercise opening all tab kinds + note + category
+                // Exercise opening all remaining tab kinds (Templates removed)
                 var firstNote = _repo.GetAllNotes().First();
                 var firstCat = _repo.GetAllCategories().First();
                 mainVm.OpenNoteTab(firstNote.Id);
                 mainVm.OpenCategoryTab(firstCat.Id);
                 mainVm.OpenPaymentsTab();
-                mainVm.OpenTemplatesTab();
                 mainVm.OpenTrashTab();
                 mainVm.OpenSettingsTab();
-                Assert.True(mainVm.Tabs.Count >= 7);
+                Assert.True(mainVm.Tabs.Count >= 6);
 
-                // Instantiate every UserControl view + NoteSettingsDialog cleanly
+                // Instantiate every UserControl view + dialogs cleanly
                 var activeNoteVm = (ViewModels.NoteEditorViewModel)mainVm.Tabs.First(t => t.Kind == TabKind.Note).Content;
                 _ = new Views.DashboardView { DataContext = mainVm.DashboardVm };
                 _ = new Views.NoteEditorView { DataContext = activeNoteVm };
                 _ = new Views.CategoryView { DataContext = mainVm.Tabs.First(t => t.Kind == TabKind.Category).Content };
                 _ = new Views.PaymentsView { DataContext = mainVm.Tabs.First(t => t.Kind == TabKind.Payments).Content };
-                _ = new Views.TemplatesView { DataContext = mainVm.Tabs.First(t => t.Kind == TabKind.Templates).Content };
                 _ = new Views.TrashView { DataContext = mainVm.Tabs.First(t => t.Kind == TabKind.Trash).Content };
                 _ = new Views.SettingsView { DataContext = mainVm.Tabs.First(t => t.Kind == TabKind.Settings).Content };
                 _ = new Controls.CodeBlockControl();
@@ -383,7 +376,7 @@ public class AjandaCoreTests : IDisposable
                 _ = new Controls.SplashWindow();
                 _ = new Controls.UpdateDialog(
                     new UpdateService(currentVersionOverride: new Version(1, 0, 0)),
-                    new UpdateInfo(new Version(1, 0, 0), new Version(1, 1, 0), "v1.1.0", "v1.1.0", "Test notları", "https://github.com/ogzhnylcn/KisiselAjanda/releases", "https://example.com/Setup.exe", "KisiselAjanda-Setup-1.1.0.exe", 75_000_000),
+                    new UpdateInfo(new Version(1, 0, 0), new Version(1, 2, 0), "v1.2.0", "v1.2.0", "Test notları", "https://github.com/ogzhnylcn/KisiselAjanda/releases", "https://example.com/Setup.exe", "KisiselAjanda-Setup-1.2.0.exe", 75_000_000),
                     () => { });
 
                 // Regression test: Deleting a note from inside NoteEditorViewModel MUST move it to Trash and NOT resurrect it on tab close!
@@ -407,6 +400,27 @@ public class AjandaCoreTests : IDisposable
                 Assert.Equal(1, firstCatNode.SubCategoryCount);
                 Assert.Equal(1, firstCatNode.NoteCount);
                 Assert.Equal("1 alt kategori, 1 not", firstCatNode.ChildCountTooltip);
+
+                // Verify explicit PinNode (does not unpin) vs UnpinItem
+                mainVm.PinNode(firstCatNode);
+                Assert.Contains(mainVm.PinnedItems, p => p.Id == firstCat.Id && p.IsCategory);
+                var refreshedCatNode = mainVm.CategoryTree.Single(n => n.Id == firstCat.Id);
+                mainVm.PinNode(refreshedCatNode); // calling PinNode again stays pinned!
+                Assert.Contains(mainVm.PinnedItems, p => p.Id == firstCat.Id && p.IsCategory);
+                mainVm.UnpinItem(firstCat.Id, isCategory: true);
+                Assert.DoesNotContain(mainVm.PinnedItems, p => p.Id == firstCat.Id);
+
+                // Verify live Kömür & Kâğıt Dark <-> Light theme switching
+                ThemeManager.ApplyTheme(AppThemeMode.Light);
+                Assert.False(ThemeManager.IsDark);
+                ThemeManager.ApplyTheme(AppThemeMode.Dark);
+                Assert.True(ThemeManager.IsDark);
+
+                // Verify Sidebar Left <-> Right switching
+                mainVm.SidebarPosition = SidebarPosition.Right;
+                Assert.Equal(SidebarPosition.Right, settingsStore.Load().SidebarPosition);
+                mainVm.SidebarPosition = SidebarPosition.Left;
+                Assert.Equal(SidebarPosition.Left, settingsStore.Load().SidebarPosition);
 
                 // Verify Chrome tab close & Ctrl+Shift+T reopen
                 mainVm.OpenNoteTab(remainingNote.Id);
@@ -433,10 +447,17 @@ public class AjandaCoreTests : IDisposable
                     mainVm.CreateNewNote(null);
                     mainVm.ToggleSidebarCommand.Execute(null);
                     mainVm.ToggleSidebarCommand.Execute(null);
-                    mainVm.OpenSearchCommand.Execute(null);
-                    mainVm.CloseSearchCommand.Execute(null);
+                    mainVm.SidebarSearchQuery = "Alt Proje";
+                    Assert.Single(mainVm.CategoryTree);
+                    mainVm.SidebarSearchQuery = string.Empty;
                     win.WindowState = System.Windows.WindowState.Maximized;
-                    PumpDispatcher(150);
+                    PumpDispatcher(250);
+                    var inset = WindowMaximizeHelper.ComputeMaximizedInset(win);
+                    var statusBar = (System.Windows.Controls.Border)win.FindName("StatusBarBorder")!;
+                    var statusBottomScreen = statusBar.PointToScreen(new System.Windows.Point(0, statusBar.ActualHeight));
+                    var workArea = System.Windows.Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(win).Handle).WorkingArea;
+                    Assert.True(statusBottomScreen.Y <= workArea.Bottom + 1,
+                        $"StatusBar bottom ({statusBottomScreen.Y}) overflowed taskbar workArea.Bottom ({workArea.Bottom})! Inset={inset}");
                     win.WindowState = System.Windows.WindowState.Normal;
                     PumpDispatcher(100);
                     win.ForceClose();
@@ -668,5 +689,131 @@ public class AjandaCoreTests : IDisposable
         var (nextCycleTotal, nextCycleRem) = _repo.GetCurrentMonthPaymentTotals(10, new DateTime(2027, 1, 10));
         Assert.Equal(1150, nextCycleTotal);
         Assert.Equal(1150, nextCycleRem);
+    }
+
+    [Fact]
+    public void SidebarSortingAndInlineSearch_SubcategoriesFirstTurkishAZ_AndUncategorizedAtBottom()
+    {
+        var catZ = _repo.SaveCategory(new CategoryItem { Name = "Zebra" });
+        var catC = _repo.SaveCategory(new CategoryItem { Name = "Çalışma" });
+        var catA = _repo.SaveCategory(new CategoryItem { Name = "Ada" });
+        var catO = _repo.SaveCategory(new CategoryItem { Name = "Özel" });
+
+        // Inside Ada: mix subcategories and notes with Turkish characters
+        _repo.SaveCategory(new CategoryItem { Name = "Şube", ParentId = catA.Id });
+        _repo.SaveCategory(new CategoryItem { Name = "Birim", ParentId = catA.Id });
+        _repo.SaveNote(new NoteItem { CategoryId = catA.Id, Title = "Üçüncü Not" });
+        _repo.SaveNote(new NoteItem { CategoryId = catA.Id, Title = "Aylık Plan" });
+        _repo.SaveNote(new NoteItem { CategoryId = catA.Id, Title = "Çizim" });
+        _repo.SaveNote(new NoteItem { CategoryId = null, Title = "Serbest Taslak" });
+
+        var settingsStore = new SettingsStore(_paths);
+        var media = new MediaService(_paths);
+        var backup = new BackupService(_db, _paths);
+        var notifications = new NotificationService(null);
+        var sync = new GoogleDriveSyncService(_paths, backup, settingsStore);
+        var mainVm = new ViewModels.MainViewModel(_paths, settingsStore, _repo, media, backup, sync, notifications);
+
+        // Root order: Turkish A-Z categories, followed by Kategorize Edilmemiş at the VERY BOTTOM
+        Assert.Equal(new[] { "Ada", "Çalışma", "Özel", "Zebra", "Kategorize Edilmemiş" },
+            mainVm.CategoryTree.Select(n => n.Title).ToArray());
+        Assert.True(mainVm.CategoryTree.Last().IsVirtualGroup);
+
+        // Inside Ada: subcategories FIRST (A-Z), then notes BELOW (A-Z)
+        var adaNode = mainVm.CategoryTree.First();
+        Assert.Equal(new[] { "Birim", "Şube", "Aylık Plan", "Çizim", "Üçüncü Not" },
+            adaNode.Children.Select(c => c.Title).ToArray());
+        Assert.True(adaNode.Children[0].IsCategory);
+        Assert.True(adaNode.Children[1].IsCategory);
+        Assert.False(adaNode.Children[2].IsCategory);
+        Assert.False(adaNode.Children[3].IsCategory);
+        Assert.False(adaNode.Children[4].IsCategory);
+
+        // Inline search matching a note title -> expands parent category and hides unrelated ones
+        mainVm.SidebarSearchQuery = "Çizim";
+        Assert.Single(mainVm.CategoryTree);
+        Assert.Equal("Ada", mainVm.CategoryTree[0].Title);
+        Assert.True(mainVm.CategoryTree[0].IsExpanded);
+        Assert.Single(mainVm.CategoryTree[0].Children);
+        Assert.Equal("Çizim", mainVm.CategoryTree[0].Children[0].Title);
+
+        // Inline search matching a category name -> includes that category and its contents
+        mainVm.SidebarSearchQuery = "Özel";
+        Assert.Single(mainVm.CategoryTree);
+        Assert.Equal("Özel", mainVm.CategoryTree[0].Title);
+
+        // Inline search with no match
+        mainVm.SidebarSearchQuery = "olmayan-kelime-xyz";
+        Assert.Empty(mainVm.CategoryTree);
+        Assert.True(mainVm.IsSidebarSearchEmptyResult);
+
+        // Clearing search restores full tree
+        mainVm.ClearSidebarSearchCommand.Execute(null);
+        Assert.Equal(5, mainVm.CategoryTree.Count);
+        Assert.False(mainVm.IsSidebarSearchEmptyResult);
+    }
+
+    [Fact]
+    public void DashboardLayout_ProportionalScalingCollapseHideAndPersistence_WorkCleanly()
+    {
+        var settingsStore = new SettingsStore(_paths);
+        var dashVm = new ViewModels.DashboardViewModel(_repo, (_, _) => { }, () => { }, () => { }, settingsStore);
+
+        // Collapse Pinned widget -> compact pill height (52px)
+        dashVm.ToggleWidgetCollapsed(ViewModels.DashboardViewModel.PinnedWidgetId);
+        Assert.True(dashVm.PinnedWidget.IsCollapsed);
+        Assert.Equal(ViewModels.DashboardWidgetState.CollapsedHeight, dashVm.PinnedWidget.RenderHeight);
+
+        // Hide Pinned widget -> appears in HiddenWidgets
+        dashVm.HideWidget(ViewModels.DashboardViewModel.PinnedWidgetId);
+        Assert.True(dashVm.PinnedWidget.IsHidden);
+        Assert.Contains(dashVm.HiddenWidgets, w => w.WidgetId == ViewModels.DashboardViewModel.PinnedWidgetId);
+
+        // Move & resize Active widget and persist
+        dashVm.ActiveWidget.Column = 2;
+        dashVm.ActiveWidget.ColumnSpan = 16;
+        dashVm.ActiveWidget.PosY = 32;
+        dashVm.ActiveWidget.Height = 352;
+        dashVm.SaveLayoutToSettings();
+
+        // Reload in a brand new DashboardViewModel -> state persists identically
+        var reloadedVm = new ViewModels.DashboardViewModel(_repo, (_, _) => { }, () => { }, () => { }, settingsStore);
+        Assert.True(reloadedVm.PinnedWidget.IsHidden);
+        Assert.True(reloadedVm.PinnedWidget.IsCollapsed);
+        Assert.Equal(2, reloadedVm.ActiveWidget.Column);
+        Assert.Equal(16, reloadedVm.ActiveWidget.ColumnSpan);
+        Assert.Equal(32, reloadedVm.ActiveWidget.PosY);
+        Assert.Equal(352, reloadedVm.ActiveWidget.Height);
+
+        // Scaling up to a large monitor scales PixelLeft & PixelWidth proportionally with zero overflow
+        reloadedVm.UpdateViewportWidth(1440);
+        Assert.True(reloadedVm.ActiveWidget.PixelLeft + reloadedVm.ActiveWidget.PixelWidth <= reloadedVm.CanvasViewportWidth);
+        Assert.Equal(120, reloadedVm.ActiveWidget.PixelLeft); // 2/24 * 1440 = 120
+
+        // Reset restores defaults
+        reloadedVm.ResetLayoutCommand.Execute(null);
+        Assert.False(reloadedVm.PinnedWidget.IsHidden);
+        Assert.False(reloadedVm.PinnedWidget.IsCollapsed);
+        Assert.Equal(0, reloadedVm.ActiveWidget.Column);
+    }
+
+    [Fact]
+    public void VoiceDictation_CleanSegmentAndTextInsertion_WorkCorrectly()
+    {
+        Assert.Equal("Merhaba dünya", VoiceDictationService.CleanSegmentText(" [BLANK_AUDIO]  Merhaba   dünya (müzik) "));
+        Assert.Equal(string.Empty, VoiceDictationService.CleanSegmentText("[SILENCE]"));
+
+        var media = new MediaService(_paths);
+        var blockVm = new ViewModels.NoteBlockViewModel(
+            new NoteBlock { Type = BlockType.Text, Content = "Bugün yapılacaklar:" },
+            media, _paths, () => { }, () => { }, _ => { });
+
+        blockVm.InsertDictatedText("markete uğra.");
+        Assert.Equal("Bugün yapılacaklar: markete uğra.", blockVm.Content);
+
+        // Insert right in the middle at saved cursor position
+        blockVm.LastCaretIndex = "Bugün ".Length;
+        blockVm.InsertDictatedText("mutlaka");
+        Assert.Equal("Bugün mutlaka yapılacaklar: markete uğra.", blockVm.Content);
     }
 }

@@ -95,10 +95,8 @@ public class StatusToDisplayNameConverter : IValueConverter
 
 public class StatusToForegroundConverter : IValueConverter
 {
-    private static readonly HexToBrushConverter Hex = new();
-
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-        => value is ItemStatus st ? Hex.Convert(st.GetBadgeForeground(), targetType, parameter, culture) : System.Windows.Media.Brushes.Gray;
+        => value is ItemStatus st ? ThemeManager.GetStatusForegroundBrush(st) : System.Windows.Media.Brushes.Gray;
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => System.Windows.Data.Binding.DoNothing;
@@ -106,10 +104,8 @@ public class StatusToForegroundConverter : IValueConverter
 
 public class StatusToBackgroundConverter : IValueConverter
 {
-    private static readonly HexToBrushConverter Hex = new();
-
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-        => value is ItemStatus st ? Hex.Convert(st.GetBadgeBackground(), targetType, parameter, culture) : System.Windows.Media.Brushes.Transparent;
+        => value is ItemStatus st ? ThemeManager.GetStatusBackgroundBrush(st) : System.Windows.Media.Brushes.Transparent;
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
         => System.Windows.Data.Binding.DoNothing;

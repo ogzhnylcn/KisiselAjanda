@@ -6,10 +6,10 @@
         WindowStartupLocation="CenterScreen" ShowInTaskbar="False" Topmost="True"
         ResizeMode="NoResize" Opacity="0"
         FontFamily="{StaticResource UiFont}">
-    <Border Margin="12" CornerRadius="14" Background="#141A26"
-            BorderBrush="{StaticResource AccentAmberBrush}" BorderThickness="1.2">
+    <Border Margin="12" CornerRadius="14" Background="{DynamicResource BgCardBrush}"
+            BorderBrush="{DynamicResource AccentAmberBrush}" BorderThickness="1.2">
         <Border.Effect>
-            <DropShadowEffect BlurRadius="18" ShadowDepth="4" Color="#000000" Opacity="0.55" />
+            <DropShadowEffect BlurRadius="18" ShadowDepth="4" Color="#000000" Opacity="0.38" />
         </Border.Effect>
 
         <Grid Margin="22,20">
@@ -25,23 +25,23 @@
                        Width="48" Height="48" Margin="0,0,14,0"
                        RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center" />
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="Kişisel Ajanda" Foreground="{StaticResource TextPrimaryBrush}" FontSize="19" FontWeight="Bold" />
-                    <TextBlock x:Name="StatusText" Text="Uygulama başlatılıyor..." Foreground="{StaticResource TextMutedBrush}"
+                    <TextBlock Text="Kişisel Ajanda" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="19" FontWeight="Bold" />
+                    <TextBlock x:Name="StatusText" Text="Uygulama başlatılıyor..." Foreground="{DynamicResource TextMutedBrush}"
                                FontSize="12.5" Margin="0,3,0,0" />
                 </StackPanel>
             </StackPanel>
 
             <!-- Sleek Animated Progress Bar -->
-            <Border Grid.Row="1" Height="4" CornerRadius="2" Background="#232D40" ClipToBounds="True" Margin="0,16,0,6">
+            <Border Grid.Row="1" Height="4" CornerRadius="2" Background="{DynamicResource BgProgressTrackBrush}" ClipToBounds="True" Margin="0,16,0,6">
                 <Border x:Name="ProgressBarThumb" Width="110" Height="4" CornerRadius="2"
-                        Background="{StaticResource AccentAmberBrush}" HorizontalAlignment="Left">
+                        Background="{DynamicResource AccentAmberBrush}" HorizontalAlignment="Left">
                     <Border.RenderTransform>
                         <TranslateTransform x:Name="BarTransform" X="-110" />
                     </Border.RenderTransform>
                 </Border>
             </Border>
 
-            <TextBlock Grid.Row="2" Text="Yerel SQLite • Çevrimdışı Hazır" Foreground="{StaticResource TextSubtleBrush}"
+            <TextBlock Grid.Row="2" Text="Yerel SQLite • Çevrimdışı Hazır" Foreground="{DynamicResource TextSubtleBrush}"
                        FontSize="10.5" HorizontalAlignment="Right" />
         </Grid>
     </Border>

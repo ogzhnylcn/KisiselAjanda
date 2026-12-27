@@ -17,7 +17,11 @@ public partial class CodeBlockControl : System.Windows.Controls.UserControl
         InitializeComponent();
         LangCombo.ItemsSource = SyntaxHighlighter.SupportedLanguages;
         DataContextChanged += OnDataContextChanged;
+        Loaded += (_, _) => ThemeManager.ThemeChanged += OnThemeChanged;
+        Unloaded += (_, _) => ThemeManager.ThemeChanged -= OnThemeChanged;
     }
+
+    private void OnThemeChanged(KisiselAjanda.Models.AppThemeMode _) => RefreshHighlight();
 
     private NoteBlockViewModel? BlockVm => DataContext as NoteBlockViewModel;
 

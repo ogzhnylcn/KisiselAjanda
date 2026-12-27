@@ -8,6 +8,7 @@ public class AppPaths
     public string DatabasePath => Path.Combine(BaseDirectory, "ajanda.db");
     public string MediaDirectory => Path.Combine(BaseDirectory, "Media");
     public string BackupsDirectory => Path.Combine(BaseDirectory, "Backups");
+    public string ModelsDirectory => Path.Combine(BaseDirectory, "Models");
     public string SettingsPath => Path.Combine(BaseDirectory, "settings.json");
     public string DriveTokenPath => Path.Combine(BaseDirectory, "drive_token.dat");
 
@@ -36,6 +37,7 @@ public class AppPaths
         Directory.CreateDirectory(BaseDirectory);
         Directory.CreateDirectory(MediaDirectory);
         Directory.CreateDirectory(BackupsDirectory);
+        Directory.CreateDirectory(ModelsDirectory);
     }
 
     public string ResolveMediaPath(string relativePath)

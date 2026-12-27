@@ -3,10 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Ödeme / Abonelik Kaydı" Width="460" Height="455"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        Background="{StaticResource BgWindowBrush}" Foreground="{StaticResource TextPrimaryBrush}"
+        Background="{DynamicResource BgWindowBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
         FontFamily="{StaticResource UiFont}">
     <StackPanel Margin="20">
-        <TextBlock Text="Ödeme / Abonelik Adı" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12.5" Margin="0,0,0,5" />
+        <TextBlock Text="Ödeme / Abonelik Adı" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" Margin="0,0,0,5" />
         <TextBox x:Name="TitleBox" Style="{StaticResource DarkTextBoxStyle}" Margin="0,0,0,12" />
 
         <Grid Margin="0,0,0,12">
@@ -16,11 +16,11 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0">
-                <TextBlock Text="Tutar" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12.5" Margin="0,0,0,5" />
+                <TextBlock Text="Tutar" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" Margin="0,0,0,5" />
                 <TextBox x:Name="AmountBox" Style="{StaticResource DarkTextBoxStyle}" Text="0" />
             </StackPanel>
             <StackPanel Grid.Column="2">
-                <TextBlock Text="Para Birimi" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12.5" Margin="0,0,0,5" />
+                <TextBlock Text="Para Birimi" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" Margin="0,0,0,5" />
                 <ComboBox x:Name="CurrencyCombo" Style="{StaticResource DarkComboBoxStyle}" IsEditable="False">
                     <ComboBoxItem Content="TL" IsSelected="True" />
                     <ComboBoxItem Content="USD" />
@@ -36,7 +36,7 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0">
-                <TextBlock Text="Tekrarlama Döngüsü" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12.5" Margin="0,0,0,5" />
+                <TextBlock Text="Tekrarlama Döngüsü" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" Margin="0,0,0,5" />
                 <ComboBox x:Name="RecurrenceCombo" Style="{StaticResource DarkComboBoxStyle}">
                     <ComboBoxItem Content="Aylık" Tag="Monthly" IsSelected="True" />
                     <ComboBoxItem Content="Yıllık" Tag="Yearly" />
@@ -44,7 +44,7 @@
                 </ComboBox>
             </StackPanel>
             <StackPanel Grid.Column="2">
-                <TextBlock Text="Ödeme / Vade Tarihi" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12.5" Margin="0,0,0,5" />
+                <TextBlock Text="Ödeme / Vade Tarihi" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" Margin="0,0,0,5" />
                 <DatePicker x:Name="DueDatePicker" Foreground="Black" />
             </StackPanel>
         </Grid>
@@ -56,16 +56,16 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <StackPanel Grid.Column="0">
-                <TextBlock Text="Kategori Etiketi" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12.5" Margin="0,0,0,5" />
+                <TextBlock Text="Kategori Etiketi" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" Margin="0,0,0,5" />
                 <TextBox x:Name="TagBox" Style="{StaticResource DarkTextBoxStyle}" Text="Abonelik" />
             </StackPanel>
             <StackPanel Grid.Column="2">
-                <TextBlock Text="Kaç Gün Önce Hatırlat?" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12.5" Margin="0,0,0,5" />
+                <TextBlock Text="Kaç Gün Önce Hatırlat?" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" Margin="0,0,0,5" />
                 <TextBox x:Name="NotifyDaysBox" Style="{StaticResource DarkTextBoxStyle}" Text="3" />
             </StackPanel>
         </Grid>
 
-        <TextBlock Text="Notlar (İsteğe Bağlı)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12.5" Margin="0,0,0,5" />
+        <TextBlock Text="Notlar (İsteğe Bağlı)" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" Margin="0,0,0,5" />
         <TextBox x:Name="NotesBox" Style="{StaticResource DarkTextBoxStyle}" Height="56" AcceptsReturn="True" TextWrapping="Wrap" Margin="0,0,0,16" />
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">

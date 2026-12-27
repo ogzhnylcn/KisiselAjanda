@@ -75,6 +75,30 @@ public class MaintenanceDueItem
     }
 }
 
+public class DashboardWidgetLayout
+{
+    public string WidgetId { get; set; } = string.Empty;
+    public int Column { get; set; }
+    public int ColumnSpan { get; set; } = 12;
+    public double PosY { get; set; }
+    public double Height { get; set; }
+    public bool IsHidden { get; set; }
+    public bool IsCollapsed { get; set; }
+    public int ZIndex { get; set; } = 1;
+
+    public DashboardWidgetLayout Clone() => new()
+    {
+        WidgetId = WidgetId,
+        Column = Column,
+        ColumnSpan = ColumnSpan,
+        PosY = PosY,
+        Height = Height,
+        IsHidden = IsHidden,
+        IsCollapsed = IsCollapsed,
+        ZIndex = ZIndex
+    };
+}
+
 public class AppSettings
 {
     public bool StartWithWindows { get; set; }
@@ -87,7 +111,12 @@ public class AppSettings
     public int LocalBackupRetentionDays { get; set; } = 7;
     public bool SidebarVisible { get; set; } = true;
     public double SidebarWidth { get; set; } = 265;
-    public TreeSortMode TreeSortMode { get; set; } = TreeSortMode.Manual;
+    public SidebarPosition SidebarPosition { get; set; } = SidebarPosition.Left;
+    public AppThemeMode ThemeMode { get; set; } = AppThemeMode.Dark;
+    public WhisperModelKind WhisperModel { get; set; } = WhisperModelKind.Base;
+    public bool ShowDashboardStats { get; set; } = true;
+    public List<DashboardWidgetLayout> DashboardLayout { get; set; } = new();
+    public TreeSortMode TreeSortMode { get; set; } = TreeSortMode.NameAsc;
     public bool GoogleDriveEnabled { get; set; }
     public string GoogleClientId { get; set; } = string.Empty;
     public string GoogleClientSecret { get; set; } = string.Empty;

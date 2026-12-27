@@ -24,12 +24,19 @@ public static class SyntaxHighlighter
         "csharp", "python", "javascript", "typescript", "sql", "json", "xml", "bash", "css", "text"
     };
 
-    private static readonly System.Windows.Media.Brush PlainBrush = Freeze("#E2E8F0");
-    private static readonly System.Windows.Media.Brush KeywordBrush = Freeze("#C084FC");
-    private static readonly System.Windows.Media.Brush TypeBrush = Freeze("#38BDF8");
-    private static readonly System.Windows.Media.Brush StringBrush = Freeze("#86EFAC");
-    private static readonly System.Windows.Media.Brush CommentBrush = Freeze("#64748B");
-    private static readonly System.Windows.Media.Brush NumberBrush = Freeze("#FBBF24");
+    private static readonly System.Windows.Media.Brush DarkPlainBrush = Freeze("#E6E6E2");
+    private static readonly System.Windows.Media.Brush DarkKeywordBrush = Freeze("#C69BF5");
+    private static readonly System.Windows.Media.Brush DarkTypeBrush = Freeze("#6FA8DC");
+    private static readonly System.Windows.Media.Brush DarkStringBrush = Freeze("#7EC699");
+    private static readonly System.Windows.Media.Brush DarkCommentBrush = Freeze("#74746E");
+    private static readonly System.Windows.Media.Brush DarkNumberBrush = Freeze("#E2A478");
+
+    private static readonly System.Windows.Media.Brush LightPlainBrush = Freeze("#262624");
+    private static readonly System.Windows.Media.Brush LightKeywordBrush = Freeze("#7A3E9D");
+    private static readonly System.Windows.Media.Brush LightTypeBrush = Freeze("#245E91");
+    private static readonly System.Windows.Media.Brush LightStringBrush = Freeze("#2B7A54");
+    private static readonly System.Windows.Media.Brush LightCommentBrush = Freeze("#8B8A84");
+    private static readonly System.Windows.Media.Brush LightNumberBrush = Freeze("#B65031");
 
     private static System.Windows.Media.Brush Freeze(string hex)
     {
@@ -158,6 +165,7 @@ public static class SyntaxHighlighter
             LineHeight = 20
         };
 
+        var isLight = ThemeManager.CurrentTheme == KisiselAjanda.Models.AppThemeMode.Light;
         var para = new Paragraph { Margin = new Thickness(0) };
         foreach (var token in Tokenize(code, language))
         {
@@ -165,12 +173,12 @@ public static class SyntaxHighlighter
             {
                 Foreground = token.Kind switch
                 {
-                    SyntaxTokenKind.Keyword => KeywordBrush,
-                    SyntaxTokenKind.TypeName => TypeBrush,
-                    SyntaxTokenKind.String => StringBrush,
-                    SyntaxTokenKind.Comment => CommentBrush,
-                    SyntaxTokenKind.Number => NumberBrush,
-                    _ => PlainBrush
+                    SyntaxTokenKind.Keyword => isLight ? LightKeywordBrush : DarkKeywordBrush,
+                    SyntaxTokenKind.TypeName => isLight ? LightTypeBrush : DarkTypeBrush,
+                    SyntaxTokenKind.String => isLight ? LightStringBrush : DarkStringBrush,
+                    SyntaxTokenKind.Comment => isLight ? LightCommentBrush : DarkCommentBrush,
+                    SyntaxTokenKind.Number => isLight ? LightNumberBrush : DarkNumberBrush,
+                    _ => isLight ? LightPlainBrush : DarkPlainBrush
                 }
             };
             if (token.Kind == SyntaxTokenKind.Comment)

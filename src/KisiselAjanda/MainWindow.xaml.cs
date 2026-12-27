@@ -24,13 +24,16 @@ public partial class MainWindow : Window
     public MainWindow(MainViewModel viewModel, SettingsStore settingsStore, AjandaRepository repo)
     {
         InitializeComponent();
-        WindowMaximizeHelper.Attach(this);
+        WindowMaximizeHelper.Attach(this, ApplyMaximizedInset);
         _settingsStore = settingsStore;
         _repo = repo;
         DataContext = viewModel;
         viewModel.GetOwnerWindow = () => this;
 
-        // Initialize sidebar state immediately without flicker
+        // Apply saved sidebar side (Left or Right) immediately
+        ApplySidebarPosition(viewModel.SidebarPosition);
+
+        // Initialize sidebar visibility immediately without flicker
         if (!viewModel.IsSidebarVisible)
         {
             SidebarContainer.Width = 0;
@@ -40,18 +43,13 @@ public partial class MainWindow : Window
 
         viewModel.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(MainViewModel.IsSearchOpen) && viewModel.IsSearchOpen)
-            {
-                AnimateSearchOpen();
-                Dispatcher.BeginInvoke(() =>
-                {
-                    GlobalSearchBox.Focus();
-                    GlobalSearchBox.SelectAll();
-                });
-            }
-            else if (e.PropertyName == nameof(MainViewModel.IsSidebarVisible))
+            if (e.PropertyName == nameof(MainViewModel.IsSidebarVisible))
             {
                 AnimateSidebar(viewModel.IsSidebarVisible);
+            }
+            else if (e.PropertyName == nameof(MainViewModel.SidebarPosition))
+            {
+                ApplySidebarPosition(viewModel.SidebarPosition);
             }
             else if (e.PropertyName == nameof(MainViewModel.SelectedTab))
             {
@@ -62,7 +60,44 @@ public partial class MainWindow : Window
         StateChanged += (_, _) =>
         {
             MaxRestoreBtn.Content = WindowState == WindowState.Maximized ? "❐" : "☐";
+            RootBorder.BorderThickness = WindowState == WindowState.Maximized ? new Thickness(0) : new Thickness(1);
         };
+    }
+
+    private void ApplyMaximizedInset(Thickness inset)
+    {
+        RootBorder.Margin = inset;
+        RootBorder.BorderThickness = WindowState == WindowState.Maximized ? new Thickness(0) : new Thickness(1);
+    }
+
+    private void ApplySidebarPosition(SidebarPosition position)
+    {
+        if (position == SidebarPosition.Right)
+        {
+            Grid.SetColumn(SidebarContainer, 2);
+            SidebarContainer.BorderThickness = new Thickness(1, 0, 0, 0);
+            ReopenSidebarButton.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
+            ReopenSidebarButton.Margin = new Thickness(0, 8, 8, 0);
+        }
+        else
+        {
+            Grid.SetColumn(SidebarContainer, 0);
+            SidebarContainer.BorderThickness = new Thickness(0, 0, 1, 0);
+            ReopenSidebarButton.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
+            ReopenSidebarButton.Margin = new Thickness(8, 8, 0, 0);
+        }
+    }
+
+    public void FocusSidebarSearch()
+    {
+        if (!ViewModel.IsSidebarVisible)
+            ViewModel.IsSidebarVisible = true;
+
+        Dispatcher.BeginInvoke(() =>
+        {
+            SidebarSearchBox.Focus();
+            SidebarSearchBox.SelectAll();
+        });
     }
 
     public void ForceClose()
@@ -108,16 +143,16 @@ public partial class MainWindow : Window
         var ctrl = (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control;
         var shift = (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
 
-        if (e.Key == Key.Escape && ViewModel.IsSearchOpen)
+        if (e.Key == Key.Escape && !string.IsNullOrEmpty(ViewModel.SidebarSearchQuery))
         {
-            ViewModel.IsSearchOpen = false;
+            ViewModel.SidebarSearchQuery = string.Empty;
             e.Handled = true;
             return;
         }
 
         if (ctrl && !shift && (e.Key == Key.F || e.Key == Key.K))
         {
-            ViewModel.OpenSearchCommand.Execute(null);
+            FocusSidebarSearch();
             e.Handled = true;
         }
         else if (ctrl && !shift && e.Key == Key.B)
@@ -138,6 +173,30 @@ public partial class MainWindow : Window
         else if (ctrl && !shift && e.Key == Key.N)
         {
             ViewModel.NewNoteCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    #endregion
+
+    #region Inline Search Box Events
+
+    private void SidebarSearchBox_GotFocus(object sender, RoutedEventArgs e)
+    {
+        SidebarSearchBorder.SetResourceReference(Border.BorderBrushProperty, "AccentAmberBrush");
+    }
+
+    private void SidebarSearchBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        SidebarSearchBorder.SetResourceReference(Border.BorderBrushProperty, "BorderCardBrush");
+    }
+
+    private void SidebarSearchBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            ViewModel.SidebarSearchQuery = string.Empty;
+            Keyboard.ClearFocus();
             e.Handled = true;
         }
     }
@@ -203,15 +262,6 @@ public partial class MainWindow : Window
         EnsureMutableTransform(MainTabContent).BeginAnimation(TranslateTransform.YProperty, slide);
     }
 
-    private void AnimateSearchOpen()
-    {
-        var ease = CreateEase();
-        var bgFade = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(140)) { EasingFunction = ease };
-        var cardSlide = new DoubleAnimation(-14, 0, TimeSpan.FromMilliseconds(160)) { EasingFunction = ease };
-        SearchOverlay.BeginAnimation(OpacityProperty, bgFade);
-        EnsureMutableTransform(SearchCard).BeginAnimation(TranslateTransform.YProperty, cardSlide);
-    }
-
     private void Tab_Loaded(object sender, RoutedEventArgs e)
     {
         if (sender is Border bd && bd.DataContext is TabItemViewModel tab && !tab.IsPinnedTab)
@@ -245,7 +295,6 @@ public partial class MainWindow : Window
         if (sender is DependencyObject dep && sender is FrameworkElement fe && fe.DataContext is TabItemViewModel tab)
         {
             var bd = FindAncestor<Border>(VisualTreeHelper.GetParent(dep));
-            // Walk up to the TabBd border
             while (bd != null && bd.Name != "TabBd")
                 bd = FindAncestor<Border>(VisualTreeHelper.GetParent(bd));
             AnimateAndCloseTab(bd, tab);
@@ -256,9 +305,7 @@ public partial class MainWindow : Window
     private void Tab_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (sender is FrameworkElement fe && fe.DataContext is TabItemViewModel tab)
-        {
             ViewModel.SelectedTab = tab;
-        }
     }
 
     private void Tab_MouseDown(object sender, MouseButtonEventArgs e)
@@ -272,7 +319,7 @@ public partial class MainWindow : Window
 
     #endregion
 
-    #region VS Code Explorer Tree Interactions & Drag-Drop
+    #region Explorer Tree Interactions & Drag-Drop
 
     private void TreeNode_SingleClick(object sender, MouseButtonEventArgs e)
     {
@@ -352,7 +399,7 @@ public partial class MainWindow : Window
 
     #endregion
 
-    #region Tree Context Menu
+    #region Tree & Pinned Context Menus
 
     private void TreeNode_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
@@ -376,6 +423,8 @@ public partial class MainWindow : Window
                             mi.Visibility = node.IsCategory ? Visibility.Visible : Visibility.Collapsed;
                         if (hdr == "Düzenle")
                             mi.Visibility = node.IsCategory ? Visibility.Visible : Visibility.Collapsed;
+                        if (hdr == "Sabitle")
+                            mi.Visibility = node.IsPinned ? Visibility.Collapsed : Visibility.Visible;
                     }
                 }
                 else if (item is Separator sep)
@@ -391,6 +440,25 @@ public partial class MainWindow : Window
         if (sender is System.Windows.Controls.MenuItem mi && mi.Parent is System.Windows.Controls.ContextMenu cm && cm.PlacementTarget is FrameworkElement fe)
             return fe.DataContext as TreeNodeViewModel;
         return null;
+    }
+
+    private static PinnedShortcutViewModel? GetContextPinned(object sender)
+    {
+        if (sender is System.Windows.Controls.MenuItem mi && mi.Parent is System.Windows.Controls.ContextMenu cm && cm.PlacementTarget is FrameworkElement fe)
+            return fe.DataContext as PinnedShortcutViewModel;
+        return null;
+    }
+
+    private void PinnedOpen_Click(object sender, RoutedEventArgs e)
+    {
+        var p = GetContextPinned(sender);
+        if (p != null) ViewModel.OpenItem(p.Id, p.IsCategory);
+    }
+
+    private void PinnedUnpin_Click(object sender, RoutedEventArgs e)
+    {
+        var p = GetContextPinned(sender);
+        if (p != null) ViewModel.UnpinItem(p.Id, p.IsCategory);
     }
 
     private void CtxNewNote_Click(object sender, RoutedEventArgs e)
@@ -426,7 +494,7 @@ public partial class MainWindow : Window
     private void CtxPin_Click(object sender, RoutedEventArgs e)
     {
         var n = GetContextNode(sender);
-        if (n != null) ViewModel.TogglePinNode(n);
+        if (n != null) ViewModel.PinNode(n);
     }
 
     private void CtxMaintenance_Click(object sender, RoutedEventArgs e)
@@ -443,47 +511,7 @@ public partial class MainWindow : Window
 
     #endregion
 
-    #region Global Search Overlay Events
-
-    private void SearchBackdrop_Click(object sender, MouseButtonEventArgs e) => ViewModel.IsSearchOpen = false;
-    private void SearchBoxContainer_Click(object sender, MouseButtonEventArgs e) => e.Handled = true;
-
-    private void GlobalSearchBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
-    {
-        if (e.Key == Key.Down && ViewModel.SearchResults.Count > 0)
-        {
-            var idx = SearchResultsList.SelectedIndex;
-            SearchResultsList.SelectedIndex = Math.Min(ViewModel.SearchResults.Count - 1, idx + 1);
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Up && ViewModel.SearchResults.Count > 0)
-        {
-            var idx = SearchResultsList.SelectedIndex;
-            SearchResultsList.SelectedIndex = Math.Max(0, idx - 1);
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Enter)
-        {
-            ViewModel.ExecuteSearchResult(ViewModel.SelectedSearchResult);
-            e.Handled = true;
-        }
-    }
-
-    private void SearchResultsList_Click(object sender, MouseButtonEventArgs e)
-    {
-        if (ViewModel.SelectedSearchResult != null)
-            ViewModel.ExecuteSearchResult(ViewModel.SelectedSearchResult);
-    }
-
-    private void SearchResultsList_DoubleClick(object sender, MouseButtonEventArgs e)
-    {
-        if (ViewModel.SelectedSearchResult != null)
-            ViewModel.ExecuteSearchResult(ViewModel.SelectedSearchResult);
-    }
-
     private void SyncStatus_Click(object sender, MouseButtonEventArgs e) => ViewModel.OpenSettingsTab();
-
-    #endregion
 
     private static T? FindAncestor<T>(DependencyObject? current) where T : DependencyObject
     {

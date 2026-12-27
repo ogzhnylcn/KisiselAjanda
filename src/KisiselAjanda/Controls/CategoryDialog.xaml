@@ -3,10 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Yeni Kategori" Width="420" SizeToContent="Height"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
-        Background="{StaticResource BgWindowBrush}" Foreground="{StaticResource TextPrimaryBrush}"
+        Background="{DynamicResource BgWindowBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
         FontFamily="{StaticResource UiFont}">
     <StackPanel Margin="20">
-        <TextBlock Text="Kategori Adı" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12.5" Margin="0,0,0,6" />
+        <TextBlock Text="Kategori Adı" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" Margin="0,0,0,6" />
         <TextBox x:Name="NameBox" Style="{StaticResource DarkTextBoxStyle}" Margin="0,0,0,14" />
 
         <DockPanel Margin="0,0,0,14">
@@ -17,12 +17,12 @@
                 </StackPanel>
             </Button>
             <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="Görünüm" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12.5" />
-                <TextBlock Text="İsteğe bağlı ikon ve vurgu rengi" Foreground="{StaticResource TextMutedBrush}" FontSize="11" />
+                <TextBlock Text="Görünüm" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" />
+                <TextBlock Text="İsteğe bağlı ikon ve vurgu rengi" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" />
             </StackPanel>
         </DockPanel>
 
-        <TextBlock x:Name="HintText" Foreground="{StaticResource TextMutedBrush}" FontSize="11.5" Margin="0,0,0,16" />
+        <TextBlock x:Name="HintText" Foreground="{DynamicResource TextMutedBrush}" FontSize="11.5" Margin="0,0,0,16" />
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
             <Button Content="İptal" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" Click="Cancel_Click" />

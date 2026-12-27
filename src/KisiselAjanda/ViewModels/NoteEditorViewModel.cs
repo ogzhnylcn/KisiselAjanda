@@ -61,6 +61,9 @@ public class NoteBlockViewModel : ObservableObject
     private double _blockWidth = 520;
     private double _blockHeight;
     private int _zIndex;
+    private bool _isDictating;
+    private bool _isDictationBusy;
+    private string _dictationStatusLabel = string.Empty;
 
     public string Id { get; init; } = Guid.NewGuid().ToString("N");
     public BlockType Type { get; init; }
@@ -93,13 +96,78 @@ public class NoteBlockViewModel : ObservableObject
 
     public string TypeAccentHex => Type switch
     {
-        BlockType.Text => "#94A3B8",
-        BlockType.Checklist => "#34D399",
-        BlockType.Code => "#38BDF8",
-        BlockType.Image => "#F59E0B",
-        BlockType.Pdf => "#F87171",
-        _ => "#94A3B8"
+        BlockType.Text => "#95948E",
+        BlockType.Checklist => "#5BB98B",
+        BlockType.Code => "#6FA8DC",
+        BlockType.Image => "#D97757",
+        BlockType.Pdf => "#E06C75",
+        _ => "#95948E"
     };
+
+    public bool IsDictating
+    {
+        get => _isDictating;
+        set
+        {
+            if (SetProperty(ref _isDictating, value))
+            {
+                OnPropertyChanged(nameof(DictationTooltip));
+            }
+        }
+    }
+
+    public bool IsDictationBusy
+    {
+        get => _isDictationBusy;
+        set => SetProperty(ref _isDictationBusy, value);
+    }
+
+    public string DictationStatusLabel
+    {
+        get => _dictationStatusLabel;
+        set
+        {
+            if (SetProperty(ref _dictationStatusLabel, value))
+                OnPropertyChanged(nameof(HasDictationStatusLabel));
+        }
+    }
+
+    public bool HasDictationStatusLabel => !string.IsNullOrWhiteSpace(_dictationStatusLabel);
+
+    public string DictationTooltip => IsDictating
+        ? "Kaydı durdur ve yazıya dök (Whisper)"
+        : "Sesli not al — Yerel çevrimdışı Whisper";
+
+    /// <summary>Optional caret index tracked by the TextBox so speech inserts right at cursor.</summary>
+    public int? LastCaretIndex { get; set; }
+
+    public void InsertDictatedText(string dictatedText)
+    {
+        if (string.IsNullOrWhiteSpace(dictatedText)) return;
+        var clean = dictatedText.Trim();
+        var current = Content ?? string.Empty;
+
+        if (LastCaretIndex is int pos && pos >= 0 && pos <= current.Length)
+        {
+            var before = current[..pos];
+            var after = current[pos..];
+            var leadingSpace = before.Length > 0 && !char.IsWhiteSpace(before[^1]) ? " " : string.Empty;
+            var trailingSpace = after.Length > 0 && !char.IsWhiteSpace(after[0]) ? " " : string.Empty;
+            Content = before + leadingSpace + clean + trailingSpace + after;
+            LastCaretIndex = (before + leadingSpace + clean).Length;
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(current))
+                Content = clean;
+            else
+            {
+                var sep = char.IsWhiteSpace(current[^1]) ? string.Empty : " ";
+                Content = current + sep + clean;
+            }
+            LastCaretIndex = Content.Length;
+        }
+    }
 
     public string Content
     {
@@ -210,6 +278,7 @@ public class NoteBlockViewModel : ObservableObject
     public ICommand OpenImageExternalCommand { get; }
     public ICommand OpenPdfCommand { get; }
     public ICommand ShowPdfInFolderCommand { get; }
+    public ICommand ToggleDictationCommand { get; }
 
     public NoteBlockViewModel(
         NoteBlock model,
@@ -217,7 +286,8 @@ public class NoteBlockViewModel : ObservableObject
         AppPaths paths,
         Action onContentChanged,
         Action onLayoutChanged,
-        Action<NoteBlockViewModel> deleteBlock)
+        Action<NoteBlockViewModel> deleteBlock,
+        Action<NoteBlockViewModel>? toggleDictation = null)
     {
         _media = media;
         _onContentChanged = onContentChanged;
@@ -301,6 +371,7 @@ public class NoteBlockViewModel : ObservableObject
                 Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{full}\"") { UseShellExecute = true });
             }
         });
+        ToggleDictationCommand = new RelayCommand(() => toggleDictation?.Invoke(this), () => !IsDictationBusy);
     }
 
     public static double GetDefaultWidth(BlockType type) => type switch
@@ -349,7 +420,12 @@ public class NoteEditorViewModel : ObservableObject
     private readonly Action<string, string, string, string> _tabHeaderUpdated;
     private readonly Action<NoteEditorViewModel> _openSettingsCallback;
     private readonly Action<string> _noteDeletedCallback;
+    private readonly VoiceDictationService? _voiceService;
     private readonly DispatcherTimer _saveDebounceTimer;
+    private readonly DispatcherTimer _dictationTimer;
+
+    private NoteBlockViewModel? _dictatingBlock;
+    private DateTime _dictationStartedAt;
 
     private NoteItem _note = new();
     private string _categoryBreadcrumb = "Kategorize Edilmemiş";
@@ -402,7 +478,8 @@ public class NoteEditorViewModel : ObservableObject
         Action<string, string, string, string> tabHeaderUpdated,
         Action<NoteEditorViewModel> openSettingsCallback,
         Action<string> noteDeletedCallback,
-        NoteItem? unsavedDraftNote = null)
+        NoteItem? unsavedDraftNote = null,
+        VoiceDictationService? voiceService = null)
     {
         _repo = repo;
         _media = media;
@@ -411,12 +488,23 @@ public class NoteEditorViewModel : ObservableObject
         _tabHeaderUpdated = tabHeaderUpdated;
         _openSettingsCallback = openSettingsCallback;
         _noteDeletedCallback = noteDeletedCallback;
+        _voiceService = voiceService;
 
         _saveDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
         _saveDebounceTimer.Tick += (_, _) =>
         {
             _saveDebounceTimer.Stop();
             SaveImmediately();
+        };
+
+        _dictationTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        _dictationTimer.Tick += (_, _) =>
+        {
+            if (_dictatingBlock != null && _dictatingBlock.IsDictating)
+            {
+                var elapsed = DateTime.Now - _dictationStartedAt;
+                _dictatingBlock.DictationStatusLabel = $"● {(int)elapsed.TotalMinutes:00}:{elapsed.Seconds:00}";
+            }
         };
 
         OpenSettingsCommand = new RelayCommand(() => _openSettingsCallback(this));
@@ -690,7 +778,124 @@ public class NoteEditorViewModel : ObservableObject
     }
 
     private NoteBlockViewModel WrapBlock(NoteBlock block) =>
-        new(block, _media, _paths, OnBlockContentChanged, OnBlockLayoutChanged, DeleteBlock);
+        new(block, _media, _paths, OnBlockContentChanged, OnBlockLayoutChanged, DeleteBlock, b => _ = ToggleBlockDictationAsync(b));
+
+    public async Task ToggleBlockDictationAsync(NoteBlockViewModel block)
+    {
+        if (_voiceService == null || block.IsDictationBusy) return;
+
+        // If this block is already recording -> stop & transcribe
+        if (block.IsDictating)
+        {
+            _dictationTimer.Stop();
+            block.IsDictating = false;
+            block.IsDictationBusy = true;
+            block.DictationStatusLabel = "Yazıya dökülüyor...";
+            _statusChanged("Ses yazıya dökülüyor (Whisper)...");
+
+            try
+            {
+                var result = await _voiceService.StopAndTranscribeAsync();
+                if (result.Success && !string.IsNullOrWhiteSpace(result.Text))
+                {
+                    block.InsertDictatedText(result.Text);
+                    SaveImmediately();
+                    _statusChanged("Sesli not eklendi ✓");
+                }
+                else
+                {
+                    _statusChanged(result.ErrorMessage ?? "Ses algılanamadı");
+                }
+            }
+            finally
+            {
+                block.IsDictationBusy = false;
+                block.DictationStatusLabel = string.Empty;
+                if (_dictatingBlock == block) _dictatingBlock = null;
+            }
+            return;
+        }
+
+        // If another block was recording, cancel it first
+        if (_dictatingBlock != null && _dictatingBlock != block)
+        {
+            _dictationTimer.Stop();
+            _voiceService.CancelRecording();
+            _dictatingBlock.IsDictating = false;
+            _dictatingBlock.DictationStatusLabel = string.Empty;
+            _dictatingBlock = null;
+        }
+
+        // Ensure offline Whisper model is downloaded
+        var modelKind = _voiceService.SelectedModel;
+        if (!_voiceService.IsModelDownloaded(modelKind))
+        {
+            var sizeLabel = VoiceDictationService.GetModelApproxSizeLabel(modelKind);
+            var modelName = VoiceDictationService.GetModelDisplayName(modelKind);
+            var confirm = System.Windows.MessageBox.Show(
+                $"Çevrimdışı Türkçe ses tanıma modeli henüz indirilmedi:\n{modelName}\n\n" +
+                $"Şimdi tek seferlik indirilsin mi ({sizeLabel})? İndirildikten sonra internet olmadan çalışır.",
+                "Yerel Whisper Ses Modeli",
+                System.Windows.MessageBoxButton.YesNo,
+                System.Windows.MessageBoxImage.Question);
+
+            if (confirm != System.Windows.MessageBoxResult.Yes) return;
+
+            block.IsDictationBusy = true;
+            block.DictationStatusLabel = "Model %0";
+            _statusChanged("Whisper modeli indiriliyor... %0");
+
+            try
+            {
+                var progress = new Progress<double>(pct =>
+                {
+                    var rounded = (int)Math.Round(pct);
+                    block.DictationStatusLabel = $"Model %{rounded}";
+                    _statusChanged($"Whisper modeli indiriliyor... %{rounded}");
+                });
+                await _voiceService.DownloadModelAsync(modelKind, progress);
+                _statusChanged("Whisper modeli hazır ✓");
+            }
+            catch (Exception ex)
+            {
+                block.DictationStatusLabel = string.Empty;
+                _statusChanged("Model indirilemedi");
+                System.Windows.MessageBox.Show(
+                    $"Whisper modeli indirilemedi: {ex.Message}",
+                    "İndirme Hatası",
+                    System.Windows.MessageBoxButton.OK,
+                    System.Windows.MessageBoxImage.Warning);
+                return;
+            }
+            finally
+            {
+                block.IsDictationBusy = false;
+            }
+        }
+
+        // Start microphone recording
+        try
+        {
+            _voiceService.StartRecording();
+            _dictatingBlock = block;
+            _dictationStartedAt = DateTime.Now;
+            block.IsDictating = true;
+            block.DictationStatusLabel = "● 00:00";
+            _dictationTimer.Start();
+            _statusChanged("Dinleniyor... Durdurmak için mikrofona tekrar bas");
+        }
+        catch (Exception ex)
+        {
+            block.IsDictating = false;
+            block.DictationStatusLabel = string.Empty;
+            _statusChanged("Mikrofon başlatılamadı");
+            System.Windows.MessageBox.Show(
+                ex.Message,
+                "Mikrofon Hatası",
+                System.Windows.MessageBoxButton.OK,
+                System.Windows.MessageBoxImage.Warning);
+        }
+    }
 
     private void OnBlockContentChanged()
     {

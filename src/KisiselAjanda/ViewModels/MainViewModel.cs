@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -11,6 +12,9 @@ namespace KisiselAjanda.ViewModels;
 
 public class MainViewModel : ObservableObject
 {
+    private static readonly CultureInfo TrCulture = new("tr-TR");
+    private static readonly StringComparer TrComparer = StringComparer.Create(TrCulture, ignoreCase: true);
+
     private readonly AppPaths _paths;
     private readonly SettingsStore _settingsStore;
     private readonly AjandaRepository _repo;
@@ -19,6 +23,7 @@ public class MainViewModel : ObservableObject
     private readonly GoogleDriveSyncService _syncService;
     private readonly NotificationService _notifications;
     private readonly UpdateService _updateService;
+    private readonly VoiceDictationService _voiceService;
     private readonly Action? _exitForUpdateCallback;
 
     public const string UncategorizedVirtualId = "__uncategorized__";
@@ -26,10 +31,13 @@ public class MainViewModel : ObservableObject
     private readonly Stack<ClosedTabRecord> _closedTabs = new();
     private readonly HashSet<string> _expandedCategoryIds = new();
     private readonly DispatcherTimer _clockTimer;
+    private bool _wasTreeFiltered;
 
     private TabItemViewModel? _selectedTab;
     private bool _isSidebarVisible = true;
-    private TreeSortMode _treeSortMode = TreeSortMode.Manual;
+    private SidebarPosition _sidebarPosition = SidebarPosition.Left;
+    private string _sidebarSearchQuery = string.Empty;
+    private bool _isSidebarSearchEmptyResult;
     private int _trashCount;
     private string _saveStatusText = "Kaydedildi ✓";
     private string _syncStatusText = "Google Drive Bağlı Değil";
@@ -38,16 +46,10 @@ public class MainViewModel : ObservableObject
     private string _currentTimeText = DateTime.Now.ToString("HH:mm");
     private UpdateInfo? _availableUpdate;
 
-    // Global Search / Command Palette
-    private bool _isSearchOpen;
-    private string _searchQuery = string.Empty;
-    private SearchResultItem? _selectedSearchResult;
-
     public DashboardViewModel DashboardVm { get; }
     public ObservableCollection<TabItemViewModel> Tabs { get; } = new();
     public ObservableCollection<TreeNodeViewModel> CategoryTree { get; } = new();
     public ObservableCollection<PinnedShortcutViewModel> PinnedItems { get; } = new();
-    public ObservableCollection<SearchResultItem> SearchResults { get; } = new();
 
     public TabItemViewModel? SelectedTab
     {
@@ -76,23 +78,35 @@ public class MainViewModel : ObservableObject
         }
     }
 
-    public TreeSortMode TreeSortMode
+    public SidebarPosition SidebarPosition
     {
-        get => _treeSortMode;
+        get => _sidebarPosition;
         set
         {
-            if (SetProperty(ref _treeSortMode, value))
+            if (SetProperty(ref _sidebarPosition, value))
             {
                 var s = _settingsStore.Load();
-                s.TreeSortMode = value;
+                s.SidebarPosition = value;
                 _settingsStore.Save(s);
-                OnPropertyChanged(nameof(IsStatusSorted));
-                RebuildTree();
             }
         }
     }
 
-    public bool IsStatusSorted => TreeSortMode == TreeSortMode.StatusPriority;
+    public string SidebarSearchQuery
+    {
+        get => _sidebarSearchQuery;
+        set
+        {
+            if (SetProperty(ref _sidebarSearchQuery, value ?? string.Empty))
+                RebuildTree();
+        }
+    }
+
+    public bool IsSidebarSearchEmptyResult
+    {
+        get => _isSidebarSearchEmptyResult;
+        private set => SetProperty(ref _isSidebarSearchEmptyResult, value);
+    }
 
     public int TrashCount { get => _trashCount; set => SetProperty(ref _trashCount, value); }
     public string SaveStatusText { get => _saveStatusText; set => SetProperty(ref _saveStatusText, value); }
@@ -119,34 +133,6 @@ public class MainViewModel : ObservableObject
         ? $"⬆ Yeni güncelleme mevcut (v{AvailableUpdate!.LatestVersion.ToString(3)})"
         : string.Empty;
 
-    public bool IsSearchOpen
-    {
-        get => _isSearchOpen;
-        set
-        {
-            if (SetProperty(ref _isSearchOpen, value))
-            {
-                if (value) RefreshSearchResults();
-            }
-        }
-    }
-
-    public string SearchQuery
-    {
-        get => _searchQuery;
-        set
-        {
-            if (SetProperty(ref _searchQuery, value))
-                RefreshSearchResults();
-        }
-    }
-
-    public SearchResultItem? SelectedSearchResult
-    {
-        get => _selectedSearchResult;
-        set => SetProperty(ref _selectedSearchResult, value);
-    }
-
     // Commands
     public ICommand ToggleSidebarCommand { get; }
     public ICommand CloseTabCommand { get; }
@@ -154,15 +140,11 @@ public class MainViewModel : ObservableObject
     public ICommand ReopenClosedTabCommand { get; }
     public ICommand NewNoteCommand { get; }
     public ICommand NewCategoryCommand { get; }
-    public ICommand ToggleTreeSortCommand { get; }
     public ICommand CollapseAllTreeCommand { get; }
+    public ICommand ClearSidebarSearchCommand { get; }
     public ICommand OpenPaymentsTabCommand { get; }
     public ICommand OpenTrashTabCommand { get; }
-    public ICommand OpenTemplatesTabCommand { get; }
     public ICommand OpenSettingsTabCommand { get; }
-    public ICommand OpenSearchCommand { get; }
-    public ICommand CloseSearchCommand { get; }
-    public ICommand ExecuteSearchResultCommand { get; }
     public ICommand OpenPinnedItemCommand { get; }
     public ICommand OpenUpdateDialogCommand { get; }
 
@@ -177,7 +159,8 @@ public class MainViewModel : ObservableObject
         GoogleDriveSyncService syncService,
         NotificationService notifications,
         UpdateService? updateService = null,
-        Action? exitForUpdateCallback = null)
+        Action? exitForUpdateCallback = null,
+        VoiceDictationService? voiceService = null)
     {
         _paths = paths;
         _settingsStore = settingsStore;
@@ -187,11 +170,12 @@ public class MainViewModel : ObservableObject
         _syncService = syncService;
         _notifications = notifications;
         _updateService = updateService ?? new UpdateService();
+        _voiceService = voiceService ?? new VoiceDictationService(paths, settingsStore);
         _exitForUpdateCallback = exitForUpdateCallback;
 
         var settings = _settingsStore.Load();
         _isSidebarVisible = settings.SidebarVisible;
-        _treeSortMode = settings.TreeSortMode;
+        _sidebarPosition = settings.SidebarPosition;
         _syncStatusText = _syncService.StatusText;
 
         _syncService.SyncStatusChanged += msg =>
@@ -200,10 +184,8 @@ public class MainViewModel : ObservableObject
         DashboardVm = new DashboardViewModel(
             _repo,
             OpenItem,
-            CreateNoteFromTemplate,
             OpenPaymentsTab,
             () => ShowPaymentDialog(null),
-            ShowTemplateDialog,
             _settingsStore);
 
         var dashTab = new TabItemViewModel
@@ -212,7 +194,7 @@ public class MainViewModel : ObservableObject
             Kind = TabKind.Dashboard,
             Title = "Dashboard",
             IconKey = "home",
-            ColorHex = "#F59E0B",
+            ColorHex = "#D97757",
             IsPinnedTab = true,
             Content = DashboardVm
         };
@@ -226,24 +208,15 @@ public class MainViewModel : ObservableObject
         ReopenClosedTabCommand = new RelayCommand(ReopenLastClosedTab);
         NewNoteCommand = new RelayCommand(() => CreateNewNote(null));
         NewCategoryCommand = new RelayCommand(() => ShowCategoryDialog(null));
-        ToggleTreeSortCommand = new RelayCommand(() =>
-            TreeSortMode = TreeSortMode == TreeSortMode.StatusPriority ? TreeSortMode.Manual : TreeSortMode.StatusPriority);
         CollapseAllTreeCommand = new RelayCommand(() =>
         {
             _expandedCategoryIds.Clear();
             RebuildTree();
         });
+        ClearSidebarSearchCommand = new RelayCommand(() => SidebarSearchQuery = string.Empty);
         OpenPaymentsTabCommand = new RelayCommand(OpenPaymentsTab);
         OpenTrashTabCommand = new RelayCommand(OpenTrashTab);
-        OpenTemplatesTabCommand = new RelayCommand(OpenTemplatesTab);
         OpenSettingsTabCommand = new RelayCommand(OpenSettingsTab);
-        OpenSearchCommand = new RelayCommand(() =>
-        {
-            SearchQuery = string.Empty;
-            IsSearchOpen = true;
-        });
-        CloseSearchCommand = new RelayCommand(() => IsSearchOpen = false);
-        ExecuteSearchResultCommand = new RelayCommand<SearchResultItem>(ExecuteSearchResult);
         OpenPinnedItemCommand = new RelayCommand<PinnedShortcutViewModel>(p =>
         {
             if (p != null) OpenItem(p.Id, p.IsCategory);
@@ -308,38 +281,38 @@ public class MainViewModel : ObservableObject
                 case TrashViewModel tvm:
                     tvm.Refresh();
                     break;
-                case TemplatesViewModel tplvm:
-                    tplvm.Refresh();
-                    break;
             }
         }
     }
 
-    #region Tree Building & Actions
+    #region Tree Building, Turkish A-Z Sorting & Live Inline Search
 
     public void RebuildTree()
     {
-        // Capture current expansion state
-        void CollectExpanded(IEnumerable<TreeNodeViewModel> nodes)
+        // Only save user's manual expand/collapse state when tree was NOT filtered by search
+        if (!_wasTreeFiltered)
         {
-            foreach (var n in nodes)
+            void CollectExpanded(IEnumerable<TreeNodeViewModel> nodes)
             {
-                if (n.IsCategory)
+                foreach (var n in nodes)
                 {
-                    if (n.IsExpanded) _expandedCategoryIds.Add(n.Id);
-                    else _expandedCategoryIds.Remove(n.Id);
-                    CollectExpanded(n.Children);
+                    if (n.IsCategory)
+                    {
+                        if (n.IsExpanded) _expandedCategoryIds.Add(n.Id);
+                        else _expandedCategoryIds.Remove(n.Id);
+                        CollectExpanded(n.Children);
+                    }
                 }
             }
+            CollectExpanded(CategoryTree);
         }
-        CollectExpanded(CategoryTree);
 
         var categories = _repo.GetAllCategories();
         var notes = _repo.GetAllNotes();
 
-        // Pinned sidebar list
+        // Pinned sidebar list (categories A-Z, then notes A-Z)
         PinnedItems.Clear();
-        foreach (var c in categories.Where(x => x.IsPinned))
+        foreach (var c in categories.Where(x => x.IsPinned).OrderBy(x => x.Name, TrComparer))
         {
             PinnedItems.Add(new PinnedShortcutViewModel
             {
@@ -347,11 +320,11 @@ public class MainViewModel : ObservableObject
                 IconKey = c.IconKey, ColorHex = c.ColorHex, Status = c.Status
             });
         }
-        foreach (var n in notes.Where(x => x.IsPinned))
+        foreach (var n in notes.Where(x => x.IsPinned).OrderBy(x => GetNoteDisplayTitle(x), TrComparer))
         {
             PinnedItems.Add(new PinnedShortcutViewModel
             {
-                Id = n.Id, IsCategory = false, Title = n.Title,
+                Id = n.Id, IsCategory = false, Title = GetNoteDisplayTitle(n),
                 IconKey = n.IconKey, ColorHex = n.ColorHex, Status = n.Status
             });
         }
@@ -363,24 +336,51 @@ public class MainViewModel : ObservableObject
             .GroupBy(n => n.CategoryId ?? string.Empty)
             .ToDictionary(g => g.Key, g => g.ToList());
 
-        IEnumerable<CategoryItem> OrderCats(IEnumerable<CategoryItem> list) => TreeSortMode switch
-        {
-            TreeSortMode.StatusPriority => list.OrderBy(c => c.Status.GetSortPriority()).ThenBy(c => c.Name),
-            TreeSortMode.NameAsc => list.OrderBy(c => c.Name),
-            TreeSortMode.UpdatedDesc => list.OrderByDescending(c => c.UpdatedAt),
-            _ => list.OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
-        };
+        static string GetNoteDisplayTitle(NoteItem n) =>
+            string.IsNullOrWhiteSpace(n.Title) ? "Başlıksız Not" : n.Title;
 
-        IEnumerable<NoteItem> OrderNotes(IEnumerable<NoteItem> list) => TreeSortMode switch
-        {
-            TreeSortMode.StatusPriority => list.OrderBy(n => n.Status.GetSortPriority()).ThenBy(n => n.Title),
-            TreeSortMode.NameAsc => list.OrderBy(n => n.Title),
-            TreeSortMode.UpdatedDesc => list.OrderByDescending(n => n.UpdatedAt),
-            _ => list.OrderBy(n => n.SortOrder).ThenByDescending(n => n.UpdatedAt)
-        };
+        IEnumerable<CategoryItem> OrderCats(IEnumerable<CategoryItem> list)
+            => list.OrderBy(c => c.Name, TrComparer);
 
-        TreeNodeViewModel BuildCatNode(CategoryItem c, int depth)
+        IEnumerable<NoteItem> OrderNotes(IEnumerable<NoteItem> list)
+            => list.OrderBy(n => GetNoteDisplayTitle(n), TrComparer);
+
+        var query = SidebarSearchQuery.Trim();
+        bool isFiltering = !string.IsNullOrEmpty(query);
+        _wasTreeFiltered = isFiltering;
+
+        bool Matches(string? text)
+            => !string.IsNullOrEmpty(text) &&
+               TrCulture.CompareInfo.IndexOf(text, query, CompareOptions.IgnoreCase) >= 0;
+
+        TreeNodeViewModel? BuildCatNode(CategoryItem c, int depth, bool forceIncludeAll)
         {
+            bool selfMatched = !isFiltering || forceIncludeAll || Matches(c.Name);
+            var matchedSubNodes = new List<TreeNodeViewModel>();
+            var matchedNotes = new List<NoteItem>();
+
+            if (catsByParent.TryGetValue(c.Id, out var subCats))
+            {
+                foreach (var sc in OrderCats(subCats))
+                {
+                    var childNode = BuildCatNode(sc, depth + 1, forceIncludeAll: isFiltering && selfMatched);
+                    if (childNode != null)
+                        matchedSubNodes.Add(childNode);
+                }
+            }
+
+            if (notesByCat.TryGetValue(c.Id, out var catNotes))
+            {
+                foreach (var n in OrderNotes(catNotes))
+                {
+                    if (!isFiltering || selfMatched || Matches(GetNoteDisplayTitle(n)))
+                        matchedNotes.Add(n);
+                }
+            }
+
+            if (isFiltering && !selfMatched && matchedSubNodes.Count == 0 && matchedNotes.Count == 0)
+                return null;
+
             var node = new TreeNodeViewModel
             {
                 Id = c.Id,
@@ -392,76 +392,27 @@ public class MainViewModel : ObservableObject
                 ColorHex = c.ColorHex,
                 Status = c.Status,
                 IsPinned = c.IsPinned,
-                IsExpanded = _expandedCategoryIds.Contains(c.Id),
-                HasMaintenanceDue = c.IsMaintenanceDue
+                IsExpanded = isFiltering
+                    ? (matchedSubNodes.Count > 0 || matchedNotes.Count > 0)
+                    : _expandedCategoryIds.Contains(c.Id),
+                HasMaintenanceDue = c.IsMaintenanceDue,
+                SubCategoryCount = matchedSubNodes.Count,
+                NoteCount = matchedNotes.Count
             };
 
-            if (catsByParent.TryGetValue(c.Id, out var subCats))
+            // Always subcategories A-Z on top, then notes A-Z below
+            foreach (var sn in matchedSubNodes)
+                node.Children.Add(sn);
+
+            foreach (var n in matchedNotes)
             {
-                node.SubCategoryCount = subCats.Count;
-                foreach (var sc in OrderCats(subCats))
-                    node.Children.Add(BuildCatNode(sc, depth + 1));
-            }
-
-            if (notesByCat.TryGetValue(c.Id, out var catNotes))
-            {
-                node.NoteCount = catNotes.Count;
-                foreach (var n in OrderNotes(catNotes))
-                {
-                    node.Children.Add(new TreeNodeViewModel
-                    {
-                        Id = n.Id,
-                        ParentId = c.Id,
-                        IsCategory = false,
-                        Depth = depth + 1,
-                        Title = string.IsNullOrWhiteSpace(n.Title) ? "Başlıksız Not" : n.Title,
-                        IconKey = n.IconKey,
-                        ColorHex = n.ColorHex,
-                        Status = n.Status,
-                        IsPinned = n.IsPinned,
-                        IsTask = n.IsTask,
-                        IsTaskCompleted = n.IsTaskCompleted,
-                        HasMaintenanceDue = n.IsMaintenanceDue
-                    });
-                }
-            }
-
-            return node;
-        }
-
-        CategoryTree.Clear();
-        if (catsByParent.TryGetValue(string.Empty, out var rootCats))
-        {
-            foreach (var rc in OrderCats(rootCats))
-                CategoryTree.Add(BuildCatNode(rc, 1));
-        }
-
-        // Uncategorized notes (new notes or template notes without a category) grouped cleanly
-        if (notesByCat.TryGetValue(string.Empty, out var rootNotes) && rootNotes.Count > 0)
-        {
-            var uncatGroup = new TreeNodeViewModel
-            {
-                Id = UncategorizedVirtualId,
-                ParentId = null,
-                IsCategory = true,
-                IsVirtualGroup = true,
-                Depth = 1,
-                Title = "Kategorize Edilmemiş",
-                IconKey = "package",
-                ColorHex = "#94A3B8",
-                IsExpanded = _expandedCategoryIds.Contains(UncategorizedVirtualId),
-                NoteCount = rootNotes.Count
-            };
-
-            foreach (var n in OrderNotes(rootNotes))
-            {
-                uncatGroup.Children.Add(new TreeNodeViewModel
+                node.Children.Add(new TreeNodeViewModel
                 {
                     Id = n.Id,
-                    ParentId = null,
+                    ParentId = c.Id,
                     IsCategory = false,
-                    Depth = 2,
-                    Title = string.IsNullOrWhiteSpace(n.Title) ? "Başlıksız Not" : n.Title,
+                    Depth = depth + 1,
+                    Title = GetNoteDisplayTitle(n),
                     IconKey = n.IconKey,
                     ColorHex = n.ColorHex,
                     Status = n.Status,
@@ -472,8 +423,67 @@ public class MainViewModel : ObservableObject
                 });
             }
 
-            CategoryTree.Insert(0, uncatGroup);
+            return node;
         }
+
+        CategoryTree.Clear();
+        if (catsByParent.TryGetValue(string.Empty, out var rootCats))
+        {
+            foreach (var rc in OrderCats(rootCats))
+            {
+                var node = BuildCatNode(rc, 1, forceIncludeAll: false);
+                if (node != null) CategoryTree.Add(node);
+            }
+        }
+
+        // Uncategorized notes grouped at the BOTTOM of the category tree (sorted A-Z)
+        if (notesByCat.TryGetValue(string.Empty, out var rootNotes) && rootNotes.Count > 0)
+        {
+            bool groupTitleMatched = !isFiltering || Matches("Kategorize Edilmemiş");
+            var visibleRootNotes = OrderNotes(rootNotes)
+                .Where(n => groupTitleMatched || Matches(GetNoteDisplayTitle(n)))
+                .ToList();
+
+            if (visibleRootNotes.Count > 0)
+            {
+                var uncatGroup = new TreeNodeViewModel
+                {
+                    Id = UncategorizedVirtualId,
+                    ParentId = null,
+                    IsCategory = true,
+                    IsVirtualGroup = true,
+                    Depth = 1,
+                    Title = "Kategorize Edilmemiş",
+                    IconKey = "package",
+                    ColorHex = "#95948E",
+                    IsExpanded = isFiltering || _expandedCategoryIds.Contains(UncategorizedVirtualId),
+                    NoteCount = visibleRootNotes.Count
+                };
+
+                foreach (var n in visibleRootNotes)
+                {
+                    uncatGroup.Children.Add(new TreeNodeViewModel
+                    {
+                        Id = n.Id,
+                        ParentId = null,
+                        IsCategory = false,
+                        Depth = 2,
+                        Title = GetNoteDisplayTitle(n),
+                        IconKey = n.IconKey,
+                        ColorHex = n.ColorHex,
+                        Status = n.Status,
+                        IsPinned = n.IsPinned,
+                        IsTask = n.IsTask,
+                        IsTaskCompleted = n.IsTaskCompleted,
+                        HasMaintenanceDue = n.IsMaintenanceDue
+                    });
+                }
+
+                CategoryTree.Add(uncatGroup);
+            }
+        }
+
+        IsSidebarSearchEmptyResult = isFiltering && CategoryTree.Count == 0;
     }
 
     public void HandleTreeDrop(TreeNodeViewModel dragged, TreeNodeViewModel? target)
@@ -542,7 +552,8 @@ public class MainViewModel : ObservableObject
             {
                 var tab = Tabs.FirstOrDefault(t => t.TabKey == $"note:{deletedNoteId}");
                 if (tab != null) CloseTab(tab, recordHistory: false, saveBeforeClose: false);
-            });
+            },
+            voiceService: _voiceService);
 
         var newTab = new TabItemViewModel
         {
@@ -606,7 +617,7 @@ public class MainViewModel : ObservableObject
             Kind = TabKind.Payments,
             Title = "Ödemeler",
             IconKey = "credit-card",
-            ColorHex = "#F59E0B",
+            ColorHex = "#D97757",
             Content = vm
         };
         Tabs.Add(tab);
@@ -625,26 +636,7 @@ public class MainViewModel : ObservableObject
             Kind = TabKind.Trash,
             Title = "Çöp Kutusu",
             IconKey = "trash",
-            ColorHex = "#F87171",
-            Content = vm
-        };
-        Tabs.Add(tab);
-        SelectedTab = tab;
-    }
-
-    public void OpenTemplatesTab()
-    {
-        var existing = Tabs.FirstOrDefault(t => t.TabKey == "templates");
-        if (existing != null) { SelectedTab = existing; return; }
-
-        var vm = new TemplatesViewModel(_repo, CreateNoteFromTemplate, ShowTemplateDialog);
-        var tab = new TabItemViewModel
-        {
-            TabKey = "templates",
-            Kind = TabKind.Templates,
-            Title = "Şablonlar",
-            IconKey = "sparkles",
-            ColorHex = "#A78BFA",
+            ColorHex = "#E06C75",
             Content = vm
         };
         Tabs.Add(tab);
@@ -660,6 +652,10 @@ public class MainViewModel : ObservableObject
             _paths, _settingsStore, _backupService, _syncService, _notifications,
             () =>
             {
+                var refreshed = _settingsStore.Load();
+                ThemeManager.ApplyTheme(refreshed.ThemeMode);
+                SidebarPosition = refreshed.SidebarPosition;
+                DashboardVm.ReloadLayoutFromSettings();
                 _repo.RebuildSearchIndex();
                 RebuildAllViews();
             },
@@ -668,14 +664,17 @@ public class MainViewModel : ObservableObject
             {
                 AvailableUpdate = info;
                 ShowUpdateDialog();
-            });
+            },
+            onSidebarPositionChanged: pos => SidebarPosition = pos,
+            voiceService: _voiceService);
+
         var tab = new TabItemViewModel
         {
             TabKey = "settings",
             Kind = TabKind.Settings,
             Title = "Ayarlar",
             IconKey = "settings",
-            ColorHex = "#94A3B8",
+            ColorHex = "#95948E",
             Content = vm
         };
         Tabs.Add(tab);
@@ -742,9 +741,6 @@ public class MainViewModel : ObservableObject
                 case TabKind.Trash:
                     OpenTrashTab();
                     return;
-                case TabKind.Templates:
-                    OpenTemplatesTab();
-                    return;
                 case TabKind.Settings:
                     OpenSettingsTab();
                     return;
@@ -772,19 +768,13 @@ public class MainViewModel : ObservableObject
             CategoryId = categoryId,
             Title = "Yeni Not",
             IconKey = "file-text",
-            ColorHex = "#94A3B8",
+            ColorHex = "#95948E",
             Blocks = new()
             {
                 new() { Type = BlockType.Text, Content = "", PosX = 24, PosY = 24, BlockWidth = 520, ZIndex = 1 }
             }
         };
 
-        OpenDraftNoteTab(draftNote);
-    }
-
-    public void CreateNoteFromTemplate(NoteTemplate template)
-    {
-        var draftNote = _repo.BuildDraftNoteFromTemplate(template);
         OpenDraftNoteTab(draftNote);
     }
 
@@ -801,7 +791,8 @@ public class MainViewModel : ObservableObject
                 var tab = Tabs.FirstOrDefault(t => t.TabKey == $"note:{deletedNoteId}");
                 if (tab != null) CloseTab(tab, recordHistory: false, saveBeforeClose: false);
             },
-            unsavedDraftNote: draftNote);
+            unsavedDraftNote: draftNote,
+            voiceService: _voiceService);
 
         var newTab = new TabItemViewModel
         {
@@ -989,7 +980,6 @@ public class MainViewModel : ObservableObject
         if (AvailableUpdate == null || !AvailableUpdate.IsUpdateAvailable) return;
         var dlg = new UpdateDialog(_updateService, AvailableUpdate, () =>
         {
-            // Flush all open notes cleanly before installer updates files
             foreach (var tab in Tabs)
             {
                 if (tab.Content is NoteEditorViewModel nvm)
@@ -1003,33 +993,40 @@ public class MainViewModel : ObservableObject
         dlg.ShowDialog();
     }
 
-    public void ShowTemplateDialog()
+    public void PinNode(TreeNodeViewModel node)
     {
-        var dlg = new TemplateDialog { Owner = GetOwnerWindow?.Invoke() };
-        if (dlg.ShowDialog() == true)
-        {
-            _repo.SaveTemplate(dlg.ResultTemplate);
-            SaveStatusText = "Şablon oluşturuldu ✓";
-        }
+        if (node.IsVirtualGroup) return;
+        SetPinnedState(node.Id, node.IsCategory, isPinned: true);
+    }
+
+    public void UnpinItem(string id, bool isCategory)
+    {
+        SetPinnedState(id, isCategory, isPinned: false);
     }
 
     public void TogglePinNode(TreeNodeViewModel node)
     {
         if (node.IsVirtualGroup) return;
-        if (node.IsCategory)
+        SetPinnedState(node.Id, node.IsCategory, isPinned: !node.IsPinned);
+    }
+
+    private void SetPinnedState(string id, bool isCategory, bool isPinned)
+    {
+        if (isCategory)
         {
-            var cat = _repo.GetCategoryById(node.Id);
-            if (cat == null) return;
-            cat.IsPinned = !cat.IsPinned;
+            var cat = _repo.GetCategoryById(id);
+            if (cat == null || cat.IsPinned == isPinned) return;
+            cat.IsPinned = isPinned;
             _repo.SaveCategory(cat);
         }
         else
         {
-            var note = _repo.GetNoteById(node.Id, false);
-            if (note == null) return;
-            note.IsPinned = !note.IsPinned;
+            var note = _repo.GetNoteById(id, false);
+            if (note == null || note.IsPinned == isPinned) return;
+            note.IsPinned = isPinned;
             _repo.SaveNote(note, saveBlocks: false);
         }
+        SaveStatusText = isPinned ? "Sabitlendi ✓" : "Sabitlenenlerden kaldırıldı ✓";
     }
 
     public void DeleteTreeNode(TreeNodeViewModel node, bool requireConfirmation = true)
@@ -1058,83 +1055,6 @@ public class MainViewModel : ObservableObject
             if (tab != null) CloseTab(tab, recordHistory: false, saveBeforeClose: false);
         }
         SaveStatusText = "Çöp kutusuna taşındı ✓";
-    }
-
-    #endregion
-
-    #region Global Search & Command Palette (Ctrl+F / Ctrl+K)
-
-    private void RefreshSearchResults()
-    {
-        SearchResults.Clear();
-        var q = SearchQuery.Trim();
-
-        var commands = new List<SearchResultItem>
-        {
-            new() { EntityType = "Command", CommandKey = "new-note", Title = "Yeni Not Oluştur", Subtitle = "Hızlı Komut • Ctrl + N", IconKey = "file-text", ColorHex = "#F59E0B" },
-            new() { EntityType = "Command", CommandKey = "new-cat", Title = "Yeni Kategori Oluştur", Subtitle = "Hızlı Komut", IconKey = "folder", ColorHex = "#F59E0B" },
-            new() { EntityType = "Command", CommandKey = "new-pay", Title = "Yeni Ödeme / Abonelik Ekle", Subtitle = "Hızlı Komut", IconKey = "credit-card", ColorHex = "#34D399" },
-            new() { EntityType = "Command", CommandKey = "open-pay", Title = "Ödemeler & Abonelikler Sekmesini Aç", Subtitle = "Navigasyon", IconKey = "wallet", ColorHex = "#60A5FA" },
-            new() { EntityType = "Command", CommandKey = "open-tpl", Title = "Hazır Şablonları Aç", Subtitle = "Navigasyon", IconKey = "sparkles", ColorHex = "#A78BFA" },
-            new() { EntityType = "Command", CommandKey = "open-trash", Title = "Çöp Kutusunu Aç", Subtitle = "Navigasyon", IconKey = "trash", ColorHex = "#F87171" },
-            new() { EntityType = "Command", CommandKey = "open-settings", Title = "Ayarları Aç", Subtitle = "Navigasyon", IconKey = "settings", ColorHex = "#94A3B8" }
-        };
-
-        if (string.IsNullOrEmpty(q))
-        {
-            foreach (var c in commands) SearchResults.Add(c);
-            foreach (var n in _repo.GetAllNotes().OrderByDescending(x => x.UpdatedAt).Take(6))
-            {
-                SearchResults.Add(new SearchResultItem
-                {
-                    Id = n.Id, EntityType = "Note", Title = n.Title,
-                    Subtitle = $"Son güncellenen • {n.UpdatedAt:dd.MM.yyyy HH:mm}",
-                    IconKey = n.IconKey, ColorHex = n.ColorHex, Status = n.Status
-                });
-            }
-        }
-        else
-        {
-            foreach (var item in _repo.SearchAll(q, 25))
-                SearchResults.Add(item);
-
-            foreach (var c in commands.Where(x => x.Title.Contains(q, StringComparison.CurrentCultureIgnoreCase)))
-                SearchResults.Add(c);
-        }
-
-        SelectedSearchResult = SearchResults.FirstOrDefault();
-    }
-
-    public void ExecuteSearchResult(SearchResultItem? item)
-    {
-        item ??= SelectedSearchResult;
-        if (item == null) return;
-        IsSearchOpen = false;
-
-        switch (item.EntityType)
-        {
-            case "Note":
-                OpenNoteTab(item.Id);
-                break;
-            case "Category":
-                OpenCategoryTab(item.Id);
-                break;
-            case "Payment":
-                OpenPaymentsTab();
-                break;
-            case "Command":
-                switch (item.CommandKey)
-                {
-                    case "new-note": CreateNewNote(null); break;
-                    case "new-cat": ShowCategoryDialog(null); break;
-                    case "new-pay": ShowPaymentDialog(null); break;
-                    case "open-pay": OpenPaymentsTab(); break;
-                    case "open-tpl": OpenTemplatesTab(); break;
-                    case "open-trash": OpenTrashTab(); break;
-                    case "open-settings": OpenSettingsTab(); break;
-                }
-                break;
-        }
     }
 
     #endregion

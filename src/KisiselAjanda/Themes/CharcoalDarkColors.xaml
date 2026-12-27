@@ -1,0 +1,113 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Kömür & Kâğıt — Koyu Mod (Saf Nötr Kömür + Sıcak Terakota Vurgu) -->
+    <Color x:Key="BgWindowColor">#161616</Color>
+    <Color x:Key="BgTitleBarColor">#141414</Color>
+    <Color x:Key="BgSidebarColor">#1C1C1C</Color>
+    <Color x:Key="BgContentColor">#191919</Color>
+    <Color x:Key="BgHeaderColor">#1B1B1B</Color>
+    <Color x:Key="BgCardColor">#222222</Color>
+    <Color x:Key="BgCardInnerColor">#292929</Color>
+    <Color x:Key="BgBlockHeaderColor">#262626</Color>
+    <Color x:Key="BgHoverColor">#2F2F2F</Color>
+    <Color x:Key="BgActiveColor">#343432</Color>
+    <Color x:Key="BgInputColor">#151515</Color>
+    <Color x:Key="BgCodeColor">#141414</Color>
+    <Color x:Key="BgCodeHeaderColor">#1D1D1D</Color>
+    <Color x:Key="BgStatusBarColor">#141414</Color>
+    <Color x:Key="BgTabIdleColor">#1B1B1B</Color>
+    <Color x:Key="BgTabHoverColor">#252525</Color>
+    <Color x:Key="BgContextMenuColor">#222222</Color>
+    <Color x:Key="BgTooltipColor">#141414</Color>
+    <Color x:Key="BgBadgeColor">#2C2C2A</Color>
+    <Color x:Key="BgImageWellColor">#121212</Color>
+    <Color x:Key="BgProgressTrackColor">#2E2E2C</Color>
+
+    <Color x:Key="BorderSubtleColor">#2B2B29</Color>
+    <Color x:Key="BorderCardColor">#363633</Color>
+
+    <!-- Primary Terracotta Accent (also keeps AccentAmber* keys for full compatibility) -->
+    <Color x:Key="AccentAmberColor">#D97757</Color>
+    <Color x:Key="AccentAmberHoverColor">#C46546</Color>
+    <Color x:Key="AccentAmberSoftColor">#33221C</Color>
+    <Color x:Key="BorderAccentSoftColor">#5E3A2D</Color>
+    <Color x:Key="TextOnAccentColor">#141414</Color>
+
+    <Color x:Key="AccentGreenColor">#5BB98B</Color>
+    <Color x:Key="AccentGreenSoftColor">#192E24</Color>
+    <Color x:Key="BorderGreenSoftColor">#294D3B</Color>
+    <Color x:Key="AccentGreenHoverSoftColor">#203C2E</Color>
+
+    <Color x:Key="AccentBlueColor">#6FA8DC</Color>
+    <Color x:Key="AccentRedColor">#E06C75</Color>
+    <Color x:Key="AccentRedSoftColor">#331D20</Color>
+    <Color x:Key="BorderRedSoftColor">#5C2D33</Color>
+    <Color x:Key="AccentRedHoverSoftColor">#462429</Color>
+
+    <Color x:Key="TextPrimaryColor">#ECECEA</Color>
+    <Color x:Key="TextSecondaryColor">#C9C8C3</Color>
+    <Color x:Key="TextMutedColor">#96958F</Color>
+    <Color x:Key="TextSubtleColor">#706F6A</Color>
+
+    <Color x:Key="ScrollThumbColor">#3E3E3B</Color>
+    <Color x:Key="ScrollThumbHoverColor">#565651</Color>
+    <Color x:Key="CanvasGridLineColor">#282826</Color>
+    <Color x:Key="CanvasGuideColor">#D97757</Color>
+    <Color x:Key="SelectionAccentColor">#55D97757</Color>
+
+    <!-- Brushes -->
+    <SolidColorBrush x:Key="BgWindowBrush" Color="{StaticResource BgWindowColor}" />
+    <SolidColorBrush x:Key="BgTitleBarBrush" Color="{StaticResource BgTitleBarColor}" />
+    <SolidColorBrush x:Key="BgSidebarBrush" Color="{StaticResource BgSidebarColor}" />
+    <SolidColorBrush x:Key="BgContentBrush" Color="{StaticResource BgContentColor}" />
+    <SolidColorBrush x:Key="BgHeaderBrush" Color="{StaticResource BgHeaderColor}" />
+    <SolidColorBrush x:Key="BgCardBrush" Color="{StaticResource BgCardColor}" />
+    <SolidColorBrush x:Key="BgCardInnerBrush" Color="{StaticResource BgCardInnerColor}" />
+    <SolidColorBrush x:Key="BgBlockHeaderBrush" Color="{StaticResource BgBlockHeaderColor}" />
+    <SolidColorBrush x:Key="BgHoverBrush" Color="{StaticResource BgHoverColor}" />
+    <SolidColorBrush x:Key="BgActiveBrush" Color="{StaticResource BgActiveColor}" />
+    <SolidColorBrush x:Key="BgInputBrush" Color="{StaticResource BgInputColor}" />
+    <SolidColorBrush x:Key="BgCodeBrush" Color="{StaticResource BgCodeColor}" />
+    <SolidColorBrush x:Key="BgCodeHeaderBrush" Color="{StaticResource BgCodeHeaderColor}" />
+    <SolidColorBrush x:Key="BgStatusBarBrush" Color="{StaticResource BgStatusBarColor}" />
+    <SolidColorBrush x:Key="BgTabIdleBrush" Color="{StaticResource BgTabIdleColor}" />
+    <SolidColorBrush x:Key="BgTabHoverBrush" Color="{StaticResource BgTabHoverColor}" />
+    <SolidColorBrush x:Key="BgContextMenuBrush" Color="{StaticResource BgContextMenuColor}" />
+    <SolidColorBrush x:Key="BgTooltipBrush" Color="{StaticResource BgTooltipColor}" />
+    <SolidColorBrush x:Key="BgBadgeBrush" Color="{StaticResource BgBadgeColor}" />
+    <SolidColorBrush x:Key="BgImageWellBrush" Color="{StaticResource BgImageWellColor}" />
+    <SolidColorBrush x:Key="BgProgressTrackBrush" Color="{StaticResource BgProgressTrackColor}" />
+
+    <SolidColorBrush x:Key="BorderSubtleBrush" Color="{StaticResource BorderSubtleColor}" />
+    <SolidColorBrush x:Key="BorderCardBrush" Color="{StaticResource BorderCardColor}" />
+
+    <SolidColorBrush x:Key="AccentAmberBrush" Color="{StaticResource AccentAmberColor}" />
+    <SolidColorBrush x:Key="AccentAmberHoverBrush" Color="{StaticResource AccentAmberHoverColor}" />
+    <SolidColorBrush x:Key="AccentAmberSoftBrush" Color="{StaticResource AccentAmberSoftColor}" />
+    <SolidColorBrush x:Key="BorderAccentSoftBrush" Color="{StaticResource BorderAccentSoftColor}" />
+    <SolidColorBrush x:Key="TextOnAccentBrush" Color="{StaticResource TextOnAccentColor}" />
+
+    <SolidColorBrush x:Key="AccentGreenBrush" Color="{StaticResource AccentGreenColor}" />
+    <SolidColorBrush x:Key="AccentGreenSoftBrush" Color="{StaticResource AccentGreenSoftColor}" />
+    <SolidColorBrush x:Key="BorderGreenSoftBrush" Color="{StaticResource BorderGreenSoftColor}" />
+    <SolidColorBrush x:Key="AccentGreenHoverSoftBrush" Color="{StaticResource AccentGreenHoverSoftColor}" />
+
+    <SolidColorBrush x:Key="AccentBlueBrush" Color="{StaticResource AccentBlueColor}" />
+    <SolidColorBrush x:Key="AccentRedBrush" Color="{StaticResource AccentRedColor}" />
+    <SolidColorBrush x:Key="AccentRedSoftBrush" Color="{StaticResource AccentRedSoftColor}" />
+    <SolidColorBrush x:Key="BorderRedSoftBrush" Color="{StaticResource BorderRedSoftColor}" />
+    <SolidColorBrush x:Key="AccentRedHoverSoftBrush" Color="{StaticResource AccentRedHoverSoftColor}" />
+
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimaryColor}" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondaryColor}" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource TextMutedColor}" />
+    <SolidColorBrush x:Key="TextSubtleBrush" Color="{StaticResource TextSubtleColor}" />
+
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="{StaticResource ScrollThumbColor}" />
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="{StaticResource ScrollThumbHoverColor}" />
+    <SolidColorBrush x:Key="CanvasGridLineBrush" Color="{StaticResource CanvasGridLineColor}" />
+    <SolidColorBrush x:Key="CanvasGuideBrush" Color="{StaticResource CanvasGuideColor}" />
+    <SolidColorBrush x:Key="SelectionAccentBrush" Color="{StaticResource SelectionAccentColor}" />
+
+</ResourceDictionary>
