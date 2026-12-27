@@ -14,6 +14,7 @@ public partial class UpdateDialog : Window
     public UpdateDialog(UpdateService updateService, UpdateInfo info, Action exitForUpdateCallback)
     {
         InitializeComponent();
+        SourceInitialized += (_, _) => WindowMaximizeHelper.ApplyDwmTheme(this, ThemeManager.IsDark);
         _updateService = updateService;
         _info = info;
         _exitForUpdateCallback = exitForUpdateCallback;

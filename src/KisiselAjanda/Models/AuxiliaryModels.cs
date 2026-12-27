@@ -80,6 +80,8 @@ public class DashboardWidgetLayout
     public string WidgetId { get; set; } = string.Empty;
     public int Column { get; set; }
     public int ColumnSpan { get; set; } = 12;
+    public double XRatio { get; set; } = -1;
+    public double WidthRatio { get; set; } = -1;
     public double PosY { get; set; }
     public double Height { get; set; }
     public bool IsHidden { get; set; }
@@ -91,6 +93,8 @@ public class DashboardWidgetLayout
         WidgetId = WidgetId,
         Column = Column,
         ColumnSpan = ColumnSpan,
+        XRatio = XRatio,
+        WidthRatio = WidthRatio,
         PosY = PosY,
         Height = Height,
         IsHidden = IsHidden,

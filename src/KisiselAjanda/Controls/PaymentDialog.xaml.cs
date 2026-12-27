@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using KisiselAjanda.Models;
+using KisiselAjanda.Services;
 
 namespace KisiselAjanda.Controls;
 
@@ -12,6 +13,7 @@ public partial class PaymentDialog : Window
     public PaymentDialog(PaymentItem? existing = null, string defaultCurrency = "TL")
     {
         InitializeComponent();
+        SourceInitialized += (_, _) => WindowMaximizeHelper.ApplyDwmTheme(this, ThemeManager.IsDark);
         ResultPayment = existing != null
             ? new PaymentItem
             {

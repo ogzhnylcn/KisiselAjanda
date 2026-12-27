@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -19,6 +20,7 @@ public class CategoryOption
 {
     public string? CategoryId { get; init; }
     public string DisplayName { get; init; } = string.Empty;
+    public override string ToString() => DisplayName;
 }
 
 public partial class NoteSettingsDialog : Window
@@ -44,22 +46,24 @@ public partial class NoteSettingsDialog : Window
     public NoteSettingsDialog(NoteItem note, List<CategoryItem> allCategories)
     {
         InitializeComponent();
+        SourceInitialized += (_, _) => WindowMaximizeHelper.ApplyDwmTheme(this, ThemeManager.IsDark);
 
         _initialStatus = note.Status;
         SelectedIconKey = string.IsNullOrWhiteSpace(note.IconKey) ? "file-text" : note.IconKey;
-        SelectedColorHex = string.IsNullOrWhiteSpace(note.ColorHex) ? "#94A3B8" : note.ColorHex;
+        SelectedColorHex = string.IsNullOrWhiteSpace(note.ColorHex) ? "#95948E" : note.ColorHex;
         MaintenanceIntervalDays = note.MaintenanceIntervalDays;
         MaintenanceNextCheckAt = note.NextCheckAt;
 
         TitleBox.Text = note.Title;
 
-        // Category dropdown: Uncategorized + full category paths
+        // Category dropdown: Uncategorized + full category paths (Turkish A-Z)
+        var trComparer = StringComparer.Create(new CultureInfo("tr-TR"), ignoreCase: true);
         var catMap = allCategories.ToDictionary(c => c.Id);
         var options = new List<CategoryOption>
         {
             new() { CategoryId = null, DisplayName = "Kategorize Edilmemiş" }
         };
-        foreach (var c in allCategories.OrderBy(x => AjandaRepository.BuildCategoryPath(x.Id, catMap)))
+        foreach (var c in allCategories.OrderBy(x => AjandaRepository.BuildCategoryPath(x.Id, catMap), trComparer))
         {
             options.Add(new CategoryOption
             {

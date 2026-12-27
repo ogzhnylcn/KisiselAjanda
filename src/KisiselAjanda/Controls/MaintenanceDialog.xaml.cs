@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using KisiselAjanda.Services;
 
 namespace KisiselAjanda.Controls;
 
@@ -11,6 +12,7 @@ public partial class MaintenanceDialog : Window
     public MaintenanceDialog(string itemTitle, int? existingDays = null, DateTime? existingNext = null)
     {
         InitializeComponent();
+        SourceInitialized += (_, _) => WindowMaximizeHelper.ApplyDwmTheme(this, ThemeManager.IsDark);
         HeaderText.Text = $"\"{itemTitle}\" için bakım hatırlatıcısı";
         IntervalDays = existingDays is > 0 ? existingDays.Value : 30;
         DaysBox.Text = IntervalDays.ToString();

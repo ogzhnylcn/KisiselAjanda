@@ -22,13 +22,16 @@ public class DashboardWidgetState : ObservableObject
 {
     public const int TotalColumns = 24;
     public const int MinColumnSpan = 5;
+    public const double MinWidthRatio = 0.18;
+    public const double MinPixelWidth = 220.0;
+    public const double Gutter = 12.0;
     public const double VerticalSnap = 16.0;
     public const double MinHeight = 144.0;
     public const double MaxHeight = 960.0;
     public const double CollapsedHeight = 52.0;
 
-    private int _column;
-    private int _columnSpan = 12;
+    private double _xRatio;
+    private double _widthRatio = 0.5;
     private double _posY;
     private double _height = 288;
     private bool _isHidden;
@@ -43,34 +46,56 @@ public class DashboardWidgetState : ObservableObject
     public string CompactLabel { get; init; } = string.Empty;
     public string AccentHex { get; init; } = "#D97757";
 
-    public int Column
+    public double XRatio
     {
-        get => _column;
+        get => _xRatio;
         set
         {
-            var clamped = Math.Clamp(value, 0, Math.Max(0, TotalColumns - _columnSpan));
-            SetProperty(ref _column, clamped);
+            var clamped = Math.Clamp(value, 0.0, Math.Max(0.0, 1.0 - _widthRatio));
+            if (SetProperty(ref _xRatio, clamped))
+                OnPropertyChanged(nameof(Column));
+        }
+    }
+
+    public double WidthRatio
+    {
+        get => _widthRatio;
+        set
+        {
+            var clamped = Math.Clamp(value, MinWidthRatio, 1.0);
+            if (SetProperty(ref _widthRatio, clamped))
+            {
+                if (_xRatio + _widthRatio > 1.0)
+                    XRatio = Math.Max(0.0, 1.0 - _widthRatio);
+                OnPropertyChanged(nameof(ColumnSpan));
+            }
+        }
+    }
+
+    public int Column
+    {
+        get => (int)Math.Round(_xRatio * TotalColumns);
+        set
+        {
+            var clamped = Math.Clamp(value, 0, Math.Max(0, TotalColumns - ColumnSpan));
+            XRatio = clamped / (double)TotalColumns;
         }
     }
 
     public int ColumnSpan
     {
-        get => _columnSpan;
+        get => Math.Clamp((int)Math.Round(_widthRatio * TotalColumns), MinColumnSpan, TotalColumns);
         set
         {
             var clamped = Math.Clamp(value, MinColumnSpan, TotalColumns);
-            if (SetProperty(ref _columnSpan, clamped))
-            {
-                if (_column + _columnSpan > TotalColumns)
-                    Column = TotalColumns - _columnSpan;
-            }
+            WidthRatio = clamped / (double)TotalColumns;
         }
     }
 
     public double PosY
     {
         get => _posY;
-        set => SetProperty(ref _posY, Math.Max(0, Math.Round(value)));
+        set => SetProperty(ref _posY, Math.Max(0, Math.Round(value, 1)));
     }
 
     public double Height
@@ -78,7 +103,7 @@ public class DashboardWidgetState : ObservableObject
         get => _height;
         set
         {
-            var clamped = Math.Clamp(Math.Round(value), MinHeight, MaxHeight);
+            var clamped = Math.Clamp(Math.Round(value, 1), MinHeight, MaxHeight);
             if (SetProperty(ref _height, clamped))
                 OnPropertyChanged(nameof(RenderHeight));
         }
@@ -136,19 +161,52 @@ public class DashboardWidgetState : ObservableObject
         private set => SetProperty(ref _pixelWidth, value);
     }
 
+    public void SetPixelPosition(double leftPx, double canvasWidth)
+    {
+        var cw = Math.Max(640, canvasWidth);
+        var slotW = _widthRatio * cw;
+        var clampedLeft = Math.Clamp(leftPx, 0, Math.Max(0, cw - slotW));
+        _xRatio = clampedLeft / cw;
+        PixelLeft = Math.Round(clampedLeft, 1);
+        OnPropertyChanged(nameof(XRatio));
+        OnPropertyChanged(nameof(Column));
+    }
+
+    public void SetPixelWidth(double widthPx, double canvasWidth)
+    {
+        var cw = Math.Max(640, canvasWidth);
+        var maxCardW = Math.Max(MinPixelWidth, cw - PixelLeft - Gutter);
+        var clampedCardW = Math.Clamp(widthPx, MinPixelWidth, maxCardW);
+        var slotW = Math.Min(cw - PixelLeft, clampedCardW + Gutter);
+        _widthRatio = Math.Clamp(slotW / cw, MinWidthRatio, 1.0 - _xRatio);
+        PixelWidth = Math.Round(clampedCardW, 1);
+        OnPropertyChanged(nameof(WidthRatio));
+        OnPropertyChanged(nameof(ColumnSpan));
+    }
+
     public void UpdatePixelBounds(double canvasWidth)
     {
         var effectiveCanvas = Math.Max(640, canvasWidth);
-        var colW = effectiveCanvas / TotalColumns;
-        PixelLeft = Math.Round(_column * colW);
-        var rawWidth = Math.Round(_columnSpan * colW) - 12;
-        PixelWidth = Math.Max(180, rawWidth);
+        var rawLeft = Math.Round(_xRatio * effectiveCanvas, 1);
+        var rawWidth = Math.Max(MinPixelWidth, Math.Round(_widthRatio * effectiveCanvas, 1) - Gutter);
+        if (rawLeft + rawWidth > effectiveCanvas)
+            rawLeft = Math.Max(0, effectiveCanvas - rawWidth);
+        PixelLeft = rawLeft;
+        PixelWidth = Math.Min(rawWidth, effectiveCanvas - rawLeft);
     }
 
     public void ApplyFromModel(DashboardWidgetLayout model)
     {
-        ColumnSpan = model.ColumnSpan > 0 ? model.ColumnSpan : 12;
-        Column = model.Column;
+        if (model.WidthRatio > 0 && model.XRatio >= 0)
+        {
+            WidthRatio = model.WidthRatio;
+            XRatio = model.XRatio;
+        }
+        else
+        {
+            ColumnSpan = model.ColumnSpan > 0 ? model.ColumnSpan : 12;
+            Column = model.Column;
+        }
         PosY = model.PosY;
         Height = model.Height >= MinHeight ? model.Height : 288;
         IsHidden = model.IsHidden;
@@ -161,6 +219,8 @@ public class DashboardWidgetState : ObservableObject
         WidgetId = WidgetId,
         Column = Column,
         ColumnSpan = ColumnSpan,
+        XRatio = Math.Round(XRatio, 5),
+        WidthRatio = Math.Round(WidthRatio, 5),
         PosY = PosY,
         Height = Height,
         IsHidden = IsHidden,
@@ -425,13 +485,24 @@ public class DashboardViewModel : ObservableObject
 
     public void UpdateViewportWidth(double availableWidth)
     {
-        // Cap width nicely so huge ultrawide monitors keep balanced, readable proportions
+        if (availableWidth < 100) return; // Ignore transient 0px layout passes when switching tabs
         var clamped = Math.Clamp(availableWidth, 640, 1520);
         if (Math.Abs(clamped - _canvasViewportWidth) > 0.5)
         {
             CanvasViewportWidth = clamped;
             RecalculateWidgetBounds();
         }
+    }
+
+    public void UpdateCanvasHeight()
+    {
+        double maxBottom = 560;
+        foreach (var w in AllWidgets)
+        {
+            if (w.IsVisible)
+                maxBottom = Math.Max(maxBottom, w.PosY + w.RenderHeight + 48);
+        }
+        CanvasHeight = maxBottom;
     }
 
     public void RecalculateWidgetBounds()

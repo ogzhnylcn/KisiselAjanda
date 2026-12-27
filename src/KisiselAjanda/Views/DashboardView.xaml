@@ -38,9 +38,8 @@
         </Style>
     </UserControl.Resources>
 
-    <ScrollViewer x:Name="DashboardScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
-                  SizeChanged="DashboardScroll_SizeChanged">
-        <StackPanel Margin="26,22,26,28" MaxWidth="1520">
+    <ScrollViewer x:Name="DashboardScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel x:Name="DashboardStack" Margin="26,22,26,28" MaxWidth="1520" SizeChanged="DashboardStack_SizeChanged">
 
             <!-- Header + Düzenle / Kaydet Controls -->
             <DockPanel Margin="0,0,0,16">
@@ -750,6 +749,14 @@
                             <Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="Transparent" Padding="3"><Path Data="M10 2 L2 10 M10 6 L6 10" Stroke="{DynamicResource AccentAmberBrush}" StrokeThickness="1.6" HorizontalAlignment="Right" VerticalAlignment="Bottom" /></Border></ControlTemplate></Thumb.Template>
                         </Thumb>
                     </Grid>
+                </Canvas>
+
+                <!-- Smart Magnetic Alignment Guide Lines (visible only when snapping during drag/resize) -->
+                <Canvas x:Name="DashboardGuideCanvas" IsHitTestVisible="False" Panel.ZIndex="9999">
+                    <Line x:Name="VerticalGuideLine" Stroke="{DynamicResource CanvasGuideBrush}" StrokeThickness="1.2"
+                          StrokeDashArray="4,3" Visibility="Collapsed" Opacity="0.9" />
+                    <Line x:Name="HorizontalGuideLine" Stroke="{DynamicResource CanvasGuideBrush}" StrokeThickness="1.2"
+                          StrokeDashArray="4,3" Visibility="Collapsed" Opacity="0.9" />
                 </Canvas>
             </Grid>
         </StackPanel>

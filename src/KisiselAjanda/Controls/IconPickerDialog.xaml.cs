@@ -11,11 +11,12 @@ public partial class IconPickerDialog : Window
     public string SelectedColorHex { get; private set; }
     private string _activeGroup = "Tümü";
 
-    public IconPickerDialog(string initialIconKey = "folder", string initialColorHex = "#F59E0B")
+    public IconPickerDialog(string initialIconKey = "folder", string initialColorHex = "#D97757")
     {
         InitializeComponent();
+        SourceInitialized += (_, _) => WindowMaximizeHelper.ApplyDwmTheme(this, ThemeManager.IsDark);
         SelectedIconKey = string.IsNullOrWhiteSpace(initialIconKey) ? "folder" : initialIconKey;
-        SelectedColorHex = string.IsNullOrWhiteSpace(initialColorHex) ? "#F59E0B" : initialColorHex;
+        SelectedColorHex = string.IsNullOrWhiteSpace(initialColorHex) ? "#D97757" : initialColorHex;
 
         ColorItems.ItemsSource = IconCatalog.ColorPalette;
         GroupItems.ItemsSource = IconCatalog.Groups;

@@ -9,11 +9,12 @@ public partial class CategoryDialog : Window
 {
     public string CategoryName => NameBox.Text.Trim();
     public string SelectedIconKey { get; private set; } = "folder";
-    public string SelectedColorHex { get; private set; } = "#F59E0B";
+    public string SelectedColorHex { get; private set; } = "#D97757";
 
     public CategoryDialog(string title = "Yeni Kategori", string? parentName = null, CategoryItem? existing = null)
     {
         InitializeComponent();
+        SourceInitialized += (_, _) => WindowMaximizeHelper.ApplyDwmTheme(this, ThemeManager.IsDark);
         Title = title;
 
         if (existing != null)

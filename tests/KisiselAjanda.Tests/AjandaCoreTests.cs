@@ -458,6 +458,15 @@ public class AjandaCoreTests : IDisposable
                     var workArea = System.Windows.Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(win).Handle).WorkingArea;
                     Assert.True(statusBottomScreen.Y <= workArea.Bottom + 1,
                         $"StatusBar bottom ({statusBottomScreen.Y}) overflowed taskbar workArea.Bottom ({workArea.Bottom})! Inset={inset}");
+
+                    // Regression: switching from Settings back to Dashboard MUST keep full width (never shrink to 640px!)
+                    mainVm.OpenSettingsTab();
+                    PumpDispatcher(120);
+                    mainVm.SelectedTab = dashTab;
+                    PumpDispatcher(200);
+                    Assert.True(mainVm.DashboardVm.CanvasViewportWidth > 900,
+                        $"Dashboard shrunk after returning from Settings tab! Width={mainVm.DashboardVm.CanvasViewportWidth}");
+
                     win.WindowState = System.Windows.WindowState.Normal;
                     PumpDispatcher(100);
                     win.ForceClose();
@@ -790,11 +799,28 @@ public class AjandaCoreTests : IDisposable
         Assert.True(reloadedVm.ActiveWidget.PixelLeft + reloadedVm.ActiveWidget.PixelWidth <= reloadedVm.CanvasViewportWidth);
         Assert.Equal(120, reloadedVm.ActiveWidget.PixelLeft); // 2/24 * 1440 = 120
 
+        // Transient 0px width updates during tab switch MUST be ignored (prevents half-screen shrink!)
+        reloadedVm.UpdateViewportWidth(0);
+        Assert.Equal(1440, reloadedVm.CanvasViewportWidth);
+
+        // Smooth pixel-by-pixel drag & resize persists continuous XRatio / WidthRatio
+        reloadedVm.ActiveWidget.SetPixelPosition(185, 1440);
+        reloadedVm.ActiveWidget.SetPixelWidth(513, 1440);
+        reloadedVm.SaveLayoutToSettings();
+        var reloadedSmooth = new ViewModels.DashboardViewModel(_repo, (_, _) => { }, () => { }, () => { }, settingsStore);
+        reloadedSmooth.UpdateViewportWidth(1440);
+        Assert.InRange(reloadedSmooth.ActiveWidget.PixelLeft, 184, 186);
+        Assert.InRange(reloadedSmooth.ActiveWidget.PixelWidth, 512, 514);
+
+        // CategoryOption.ToString() returns DisplayName (never class name in ComboBox!)
+        var opt = new Controls.CategoryOption { CategoryId = "c1", DisplayName = "Masaüstü Araçlar" };
+        Assert.Equal("Masaüstü Araçlar", opt.ToString());
+
         // Reset restores defaults
-        reloadedVm.ResetLayoutCommand.Execute(null);
-        Assert.False(reloadedVm.PinnedWidget.IsHidden);
-        Assert.False(reloadedVm.PinnedWidget.IsCollapsed);
-        Assert.Equal(0, reloadedVm.ActiveWidget.Column);
+        reloadedSmooth.ResetLayoutCommand.Execute(null);
+        Assert.False(reloadedSmooth.PinnedWidget.IsHidden);
+        Assert.False(reloadedSmooth.PinnedWidget.IsCollapsed);
+        Assert.Equal(0, reloadedSmooth.ActiveWidget.Column);
     }
 
     [Fact]
