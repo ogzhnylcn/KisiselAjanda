@@ -93,9 +93,9 @@ public static class WindowMaximizeHelper
             int cornerPref = DWMWCP_ROUND;
             DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref cornerPref, sizeof(int));
 
-            // Kömür & Kâğıt subtle border in COLORREF (0x00BBGGRR):
-            // Dark: #2B2B29 -> 0x00292B2B | Light: #DBD8CF -> 0x00CFD8DB
-            int borderColor = isDark ? 0x00292B2B : 0x00CFD8DB;
+            // İsviçre Stüdyo subtle border in COLORREF (0x00BBGGRR):
+            // Dark: #2B2B27 -> 0x00272B2B | Light: #CBC7BB -> 0x00BBC7CB
+            int borderColor = isDark ? 0x00272B2B : 0x00BBC7CB;
             DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, ref borderColor, sizeof(int));
         }
         catch

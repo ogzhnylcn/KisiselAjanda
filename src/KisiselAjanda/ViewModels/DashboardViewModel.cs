@@ -164,8 +164,8 @@ public class DashboardWidgetState : ObservableObject
     public void SetPixelPosition(double leftPx, double canvasWidth)
     {
         var cw = Math.Max(640, canvasWidth);
-        var slotW = _widthRatio * cw;
-        var clampedLeft = Math.Clamp(leftPx, 0, Math.Max(0, cw - slotW));
+        var maxLeft = Math.Max(0, cw - PixelWidth);
+        var clampedLeft = Math.Clamp(leftPx, 0, maxLeft);
         _xRatio = clampedLeft / cw;
         PixelLeft = Math.Round(clampedLeft, 1);
         OnPropertyChanged(nameof(XRatio));
@@ -175,9 +175,10 @@ public class DashboardWidgetState : ObservableObject
     public void SetPixelWidth(double widthPx, double canvasWidth)
     {
         var cw = Math.Max(640, canvasWidth);
-        var maxCardW = Math.Max(MinPixelWidth, cw - PixelLeft - Gutter);
+        var maxCardW = Math.Max(MinPixelWidth, cw - PixelLeft);
         var clampedCardW = Math.Clamp(widthPx, MinPixelWidth, maxCardW);
-        var slotW = Math.Min(cw - PixelLeft, clampedCardW + Gutter);
+        bool flushRight = PixelLeft + clampedCardW >= cw - 2;
+        var slotW = flushRight ? (cw - PixelLeft) : Math.Min(cw - PixelLeft, clampedCardW + Gutter);
         _widthRatio = Math.Clamp(slotW / cw, MinWidthRatio, 1.0 - _xRatio);
         PixelWidth = Math.Round(clampedCardW, 1);
         OnPropertyChanged(nameof(WidthRatio));
@@ -188,7 +189,9 @@ public class DashboardWidgetState : ObservableObject
     {
         var effectiveCanvas = Math.Max(640, canvasWidth);
         var rawLeft = Math.Round(_xRatio * effectiveCanvas, 1);
-        var rawWidth = Math.Max(MinPixelWidth, Math.Round(_widthRatio * effectiveCanvas, 1) - Gutter);
+        bool flushRight = _xRatio + _widthRatio >= 0.995;
+        double effectiveGutter = flushRight ? 0 : Gutter;
+        var rawWidth = Math.Max(MinPixelWidth, Math.Round(_widthRatio * effectiveCanvas, 1) - effectiveGutter);
         if (rawLeft + rawWidth > effectiveCanvas)
             rawLeft = Math.Max(0, effectiveCanvas - rawWidth);
         PixelLeft = rawLeft;
@@ -308,13 +311,13 @@ public class DashboardViewModel : ObservableObject
         private set => SetProperty(ref _canvasHeight, value);
     }
 
-    // The 4 customizable proportional snap-grid Dashboard cards
+    // The 4 customizable proportional snap-grid Dashboard cards (Swiss Studio accent palette)
     public DashboardWidgetState ActiveWidget { get; } = new()
     {
         WidgetId = ActiveWidgetId,
         Title = "Aktif Projeler & Görevler",
         CompactLabel = "Aktif Proje",
-        AccentHex = "#D97757"
+        AccentHex = "#EB4D2D"
     };
 
     public DashboardWidgetState MaintenanceWidget { get; } = new()
@@ -322,7 +325,7 @@ public class DashboardViewModel : ObservableObject
         WidgetId = MaintenanceWidgetId,
         Title = "Güncelleme Kontrolü Gelenler",
         CompactLabel = "Kontrol Bekleyen",
-        AccentHex = "#E2A478"
+        AccentHex = "#DF9F49"
     };
 
     public DashboardWidgetState PaymentsWidget { get; } = new()
@@ -330,7 +333,7 @@ public class DashboardViewModel : ObservableObject
         WidgetId = PaymentsWidgetId,
         Title = "Yaklaşan Ödemeler & Abonelikler",
         CompactLabel = "Yaklaşan Ödeme",
-        AccentHex = "#6FA8DC"
+        AccentHex = "#7CA6D1"
     };
 
     public DashboardWidgetState PinnedWidget { get; } = new()
@@ -467,6 +470,19 @@ public class DashboardViewModel : ObservableObject
 
         SyncHiddenWidgetsList();
         RecalculateWidgetBounds();
+
+        // Close any stale vertical gaps left by previously saved collapsed or hidden cards
+        bool compactedOnLoad = false;
+        foreach (var w in AllWidgets.Where(x => x.IsCollapsed || x.IsHidden).OrderBy(x => x.PosY))
+        {
+            if (CompactVerticalGapsAfterShrink(w, w.PosY + w.Height))
+                compactedOnLoad = true;
+        }
+        if (compactedOnLoad)
+        {
+            RecalculateWidgetBounds();
+            SaveLayoutToSettings();
+        }
     }
 
     public void ResetLayoutToDefault()
@@ -524,11 +540,219 @@ public class DashboardViewModel : ObservableObject
             widget.ZIndex = maxZ + 1;
     }
 
+    public const double WidgetGapX = 12.0;
+    public const double WidgetGapY = 16.0;
+    private const double OverlapEpsilon = 1.0;
+
+    public static bool WidgetsOverlap(double x1, double y1, double w1, double h1, double x2, double y2, double w2, double h2)
+        => x1 < x2 + w2 + WidgetGapX - OverlapEpsilon &&
+           x1 + w1 + WidgetGapX - OverlapEpsilon > x2 &&
+           y1 < y2 + h2 + WidgetGapY - OverlapEpsilon &&
+           y1 + h1 + WidgetGapY - OverlapEpsilon > y2;
+
+    private static bool HorizontalBandsOverlap(double x1, double w1, double x2, double w2)
+        => x1 < x2 + w2 - OverlapEpsilon && x1 + w1 - OverlapEpsilon > x2;
+
+    public (double X, double Y) FindNonOverlappingMovePosition(DashboardWidgetState moving, double targetX, double targetY)
+    {
+        double cw = CanvasViewportWidth;
+        double mw = moving.PixelWidth;
+        double mh = moving.RenderHeight;
+        double maxX = Math.Max(0, cw - mw);
+        double tx = Math.Clamp(targetX, 0, maxX);
+        double ty = Math.Max(0, targetY);
+
+        bool HasOverlap(double cx, double cy)
+        {
+            foreach (var o in AllWidgets)
+            {
+                if (ReferenceEquals(o, moving) || !o.IsVisible) continue;
+                if (WidgetsOverlap(cx, cy, mw, mh, o.PixelLeft, o.PosY, o.PixelWidth, o.RenderHeight))
+                    return true;
+            }
+            return false;
+        }
+
+        if (!HasOverlap(tx, ty))
+            return (tx, ty);
+
+        // Smooth single-axis sliding when brushing against another card
+        if (!HasOverlap(tx, moving.PosY))
+            return (tx, moving.PosY);
+        if (!HasOverlap(moving.PixelLeft, ty))
+            return (moving.PixelLeft, ty);
+
+        // Clean adjacent candidates around blocking card(s) so user can pass smoothly around cards
+        var candidates = new List<(double X, double Y)>();
+        foreach (var o in AllWidgets)
+        {
+            if (ReferenceEquals(o, moving) || !o.IsVisible) continue;
+            double ox = o.PixelLeft, oy = o.PosY, ow = o.PixelWidth, oh = o.RenderHeight;
+            if (!WidgetsOverlap(tx, ty, mw, mh, ox, oy, ow, oh)) continue;
+
+            if (ox + ow + WidgetGapX <= maxX) candidates.Add((ox + ow + WidgetGapX, ty));
+            if (ox - mw - WidgetGapX >= 0) candidates.Add((ox - mw - WidgetGapX, ty));
+            candidates.Add((tx, oy + oh + WidgetGapY));
+            if (oy - mh - WidgetGapY >= 0) candidates.Add((tx, oy - mh - WidgetGapY));
+        }
+
+        (double X, double Y)? best = null;
+        double bestDistSq = double.MaxValue;
+        foreach (var c in candidates)
+        {
+            double cx = Math.Clamp(c.X, 0, maxX);
+            double cy = Math.Max(0, c.Y);
+            if (HasOverlap(cx, cy)) continue;
+            double dx = cx - tx;
+            double dy = cy - ty;
+            double dSq = dx * dx + dy * dy;
+            if (dSq < bestDistSq)
+            {
+                bestDistSq = dSq;
+                best = (cx, cy);
+            }
+        }
+
+        return best ?? (moving.PixelLeft, moving.PosY);
+    }
+
+    public (double Width, double Height) ClampNonOverlappingResize(DashboardWidgetState resizing, double targetW, double targetH)
+    {
+        double cw = CanvasViewportWidth;
+        double maxW = Math.Max(DashboardWidgetState.MinPixelWidth, cw - resizing.PixelLeft);
+        double w = Math.Clamp(targetW, DashboardWidgetState.MinPixelWidth, maxW);
+        double h = resizing.IsCollapsed
+            ? resizing.RenderHeight
+            : Math.Clamp(targetH, DashboardWidgetState.MinHeight, DashboardWidgetState.MaxHeight);
+        double rx = resizing.PixelLeft;
+        double ry = resizing.PosY;
+
+        foreach (var o in AllWidgets)
+        {
+            if (ReferenceEquals(o, resizing) || !o.IsVisible) continue;
+            double ox = o.PixelLeft, oy = o.PosY, ow = o.PixelWidth, oh = o.RenderHeight;
+
+            if (ry < oy + oh + WidgetGapY - OverlapEpsilon && ry + h + WidgetGapY - OverlapEpsilon > oy && ox >= rx + DashboardWidgetState.MinPixelWidth)
+            {
+                double allowedW = ox - rx - WidgetGapX;
+                if (allowedW >= DashboardWidgetState.MinPixelWidth)
+                    w = Math.Min(w, allowedW);
+            }
+
+            if (!resizing.IsCollapsed && rx < ox + ow + WidgetGapX - OverlapEpsilon && rx + w + WidgetGapX - OverlapEpsilon > ox && oy >= ry + DashboardWidgetState.MinHeight)
+            {
+                double allowedH = oy - ry - WidgetGapY;
+                if (allowedH >= DashboardWidgetState.MinHeight)
+                    h = Math.Min(h, allowedH);
+            }
+        }
+
+        foreach (var o in AllWidgets)
+        {
+            if (ReferenceEquals(o, resizing) || !o.IsVisible) continue;
+            if (WidgetsOverlap(rx, ry, w, h, o.PixelLeft, o.PosY, o.PixelWidth, o.RenderHeight))
+                return (resizing.PixelWidth, resizing.RenderHeight);
+        }
+
+        return (w, h);
+    }
+
+    /// <summary>
+    /// Pushes overlapping widgets cleanly downward when a widget expands or is un-hidden so cards never overlap.
+    /// </summary>
+    public void ResolveOverlapsPushingDown(DashboardWidgetState anchor)
+    {
+        if (!anchor.IsVisible) return;
+        for (int pass = 0; pass < 8; pass++)
+        {
+            bool movedAny = false;
+            var ordered = AllWidgets.Where(x => x.IsVisible).OrderBy(x => x.PosY).ToList();
+            foreach (var target in ordered)
+            {
+                if (ReferenceEquals(target, anchor)) continue;
+                foreach (var blocker in ordered)
+                {
+                    if (ReferenceEquals(blocker, target)) continue;
+                    if (!WidgetsOverlap(target.PixelLeft, target.PosY, target.PixelWidth, target.RenderHeight,
+                                        blocker.PixelLeft, blocker.PosY, blocker.PixelWidth, blocker.RenderHeight))
+                        continue;
+
+                    // Keep anchor stationary; push the lower (or non-anchor) card down
+                    if (ReferenceEquals(blocker, anchor) || blocker.PosY <= target.PosY)
+                    {
+                        double requiredY = blocker.PosY + blocker.RenderHeight + WidgetGapY;
+                        if (requiredY > target.PosY + 0.5)
+                        {
+                            target.PosY = requiredY;
+                            movedAny = true;
+                        }
+                    }
+                }
+            }
+            if (!movedAny) break;
+        }
+    }
+
+    /// <summary>
+    /// Pulls widgets cleanly upward to close empty vertical gaps when a card above them is collapsed or hidden.
+    /// </summary>
+    private bool CompactVerticalGapsAfterShrink(DashboardWidgetState shrunkOrHidden, double previousBottom)
+    {
+        bool movedAny = false;
+        var freedZones = new List<(double Left, double Width, double MinTop)>
+        {
+            (shrunkOrHidden.PixelLeft, shrunkOrHidden.PixelWidth,
+             shrunkOrHidden.IsHidden ? shrunkOrHidden.PosY : shrunkOrHidden.PosY + DashboardWidgetState.CollapsedHeight)
+        };
+
+        var candidates = AllWidgets
+            .Where(o => o.IsVisible && !ReferenceEquals(o, shrunkOrHidden) && o.PosY > shrunkOrHidden.PosY + 1)
+            .OrderBy(o => o.PosY)
+            .ToList();
+
+        foreach (var card in candidates)
+        {
+            bool beneathFreedZone = freedZones.Any(z =>
+                card.PosY >= z.MinTop - 4 &&
+                HorizontalBandsOverlap(card.PixelLeft, card.PixelWidth, z.Left, z.Width));
+            if (!beneathFreedZone) continue;
+
+            double ceiling = 0;
+            foreach (var above in AllWidgets)
+            {
+                if (!above.IsVisible || ReferenceEquals(above, card)) continue;
+                if (above.PosY >= card.PosY) continue;
+                if (HorizontalBandsOverlap(card.PixelLeft, card.PixelWidth, above.PixelLeft, above.PixelWidth))
+                {
+                    ceiling = Math.Max(ceiling, above.PosY + above.RenderHeight + WidgetGapY);
+                }
+            }
+
+            if (ceiling < card.PosY - 0.5)
+            {
+                card.PosY = ceiling;
+                movedAny = true;
+                freedZones.Add((card.PixelLeft, card.PixelWidth, card.PosY + card.RenderHeight));
+            }
+        }
+
+        return movedAny;
+    }
+
     public void ToggleWidgetCollapsed(string? widgetId)
     {
         var w = GetWidget(widgetId);
         if (w == null) return;
-        w.IsCollapsed = !w.IsCollapsed;
+
+        double oldBottom = w.PosY + w.RenderHeight;
+        bool willCollapse = !w.IsCollapsed;
+        w.IsCollapsed = willCollapse;
+
+        if (willCollapse)
+            CompactVerticalGapsAfterShrink(w, oldBottom);
+        else
+            ResolveOverlapsPushingDown(w);
+
         RecalculateWidgetBounds();
         SaveLayoutToSettings();
     }
@@ -537,7 +761,10 @@ public class DashboardViewModel : ObservableObject
     {
         var w = GetWidget(widgetId);
         if (w == null) return;
+
+        double oldBottom = w.PosY + w.RenderHeight;
         w.IsHidden = true;
+        CompactVerticalGapsAfterShrink(w, oldBottom);
         SyncHiddenWidgetsList();
         RecalculateWidgetBounds();
         SaveLayoutToSettings();
@@ -547,8 +774,10 @@ public class DashboardViewModel : ObservableObject
     {
         var w = GetWidget(widgetId);
         if (w == null) return;
+
         w.IsHidden = false;
         BringWidgetToFront(w);
+        ResolveOverlapsPushingDown(w);
         SyncHiddenWidgetsList();
         RecalculateWidgetBounds();
         SaveLayoutToSettings();

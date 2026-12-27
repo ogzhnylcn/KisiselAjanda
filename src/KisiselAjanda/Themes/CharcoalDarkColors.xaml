@@ -1,60 +1,62 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- Kömür & Kâğıt — Koyu Mod (Saf Nötr Kömür + Sıcak Terakota Vurgu) -->
-    <Color x:Key="BgWindowColor">#161616</Color>
-    <Color x:Key="BgTitleBarColor">#141414</Color>
-    <Color x:Key="BgSidebarColor">#1C1C1C</Color>
-    <Color x:Key="BgContentColor">#191919</Color>
-    <Color x:Key="BgHeaderColor">#1B1B1B</Color>
-    <Color x:Key="BgCardColor">#222222</Color>
-    <Color x:Key="BgCardInnerColor">#292929</Color>
-    <Color x:Key="BgBlockHeaderColor">#262626</Color>
-    <Color x:Key="BgHoverColor">#2F2F2F</Color>
-    <Color x:Key="BgActiveColor">#343432</Color>
-    <Color x:Key="BgInputColor">#151515</Color>
-    <Color x:Key="BgCodeColor">#141414</Color>
-    <Color x:Key="BgCodeHeaderColor">#1D1D1D</Color>
-    <Color x:Key="BgStatusBarColor">#141414</Color>
-    <Color x:Key="BgTabIdleColor">#1B1B1B</Color>
-    <Color x:Key="BgTabHoverColor">#252525</Color>
-    <Color x:Key="BgContextMenuColor">#222222</Color>
-    <Color x:Key="BgTooltipColor">#141414</Color>
-    <Color x:Key="BgBadgeColor">#2C2C2A</Color>
-    <Color x:Key="BgImageWellColor">#121212</Color>
-    <Color x:Key="BgProgressTrackColor">#2E2E2C</Color>
+    <!-- İsviçre Stüdyo — Koyu Mod (Mat Endüstriyel Beton/Kömür + Sinyal Kırmızısı #EB4D2D) -->
+    <Color x:Key="BgWindowColor">#0E0E0D</Color>
+    <Color x:Key="BgTitleBarColor">#0E0E0D</Color>
+    <Color x:Key="BgSidebarColor">#171715</Color>
+    <Color x:Key="BgContentColor">#141413</Color>
+    <Color x:Key="BgHeaderColor">#171715</Color>
+    <Color x:Key="BgCardColor">#1D1D1B</Color>
+    <Color x:Key="BgCardInnerColor">#252522</Color>
+    <Color x:Key="BgBlockHeaderColor">#22221F</Color>
+    <Color x:Key="BgHoverColor">#2A2A26</Color>
+    <Color x:Key="BgActiveColor">#2E2E2A</Color>
+    <Color x:Key="BgInputColor">#111110</Color>
+    <Color x:Key="BgCodeColor">#111110</Color>
+    <Color x:Key="BgCodeHeaderColor">#1A1A18</Color>
+    <Color x:Key="BgStatusBarColor">#0E0E0D</Color>
+    <Color x:Key="BgTabIdleColor">#161614</Color>
+    <Color x:Key="BgTabHoverColor">#22221F</Color>
+    <Color x:Key="BgTabActiveColor">#1F1F1C</Color>
+    <Color x:Key="BgContextMenuColor">#1F1F1C</Color>
+    <Color x:Key="BgTooltipColor">#111110</Color>
+    <Color x:Key="BgBadgeColor">#272724</Color>
+    <Color x:Key="BgImageWellColor">#10100F</Color>
+    <Color x:Key="BgProgressTrackColor">#2B2B27</Color>
 
-    <Color x:Key="BorderSubtleColor">#2B2B29</Color>
-    <Color x:Key="BorderCardColor">#363633</Color>
+    <Color x:Key="BorderSubtleColor">#2B2B27</Color>
+    <Color x:Key="BorderCardColor">#343430</Color>
+    <Color x:Key="BorderStrongColor">#44443E</Color>
 
-    <!-- Primary Terracotta Accent (also keeps AccentAmber* keys for full compatibility) -->
-    <Color x:Key="AccentAmberColor">#D97757</Color>
-    <Color x:Key="AccentAmberHoverColor">#C46546</Color>
-    <Color x:Key="AccentAmberSoftColor">#33221C</Color>
-    <Color x:Key="BorderAccentSoftColor">#5E3A2D</Color>
-    <Color x:Key="TextOnAccentColor">#141414</Color>
+    <!-- Signal Red-Orange Accent (Swiss Industrial) -->
+    <Color x:Key="AccentAmberColor">#EB4D2D</Color>
+    <Color x:Key="AccentAmberHoverColor">#D43F21</Color>
+    <Color x:Key="AccentAmberSoftColor">#331A15</Color>
+    <Color x:Key="BorderAccentSoftColor">#632E23</Color>
+    <Color x:Key="TextOnAccentColor">#FFFFFF</Color>
 
     <Color x:Key="AccentGreenColor">#5BB98B</Color>
-    <Color x:Key="AccentGreenSoftColor">#192E24</Color>
-    <Color x:Key="BorderGreenSoftColor">#294D3B</Color>
-    <Color x:Key="AccentGreenHoverSoftColor">#203C2E</Color>
+    <Color x:Key="AccentGreenSoftColor">#162920</Color>
+    <Color x:Key="BorderGreenSoftColor">#274A39</Color>
+    <Color x:Key="AccentGreenHoverSoftColor">#1E382B</Color>
 
-    <Color x:Key="AccentBlueColor">#6FA8DC</Color>
-    <Color x:Key="AccentRedColor">#E06C75</Color>
-    <Color x:Key="AccentRedSoftColor">#331D20</Color>
-    <Color x:Key="BorderRedSoftColor">#5C2D33</Color>
-    <Color x:Key="AccentRedHoverSoftColor">#462429</Color>
+    <Color x:Key="AccentBlueColor">#7CA6D1</Color>
+    <Color x:Key="AccentRedColor">#EB4D2D</Color>
+    <Color x:Key="AccentRedSoftColor">#331A15</Color>
+    <Color x:Key="BorderRedSoftColor">#632E23</Color>
+    <Color x:Key="AccentRedHoverSoftColor">#47231C</Color>
 
-    <Color x:Key="TextPrimaryColor">#ECECEA</Color>
-    <Color x:Key="TextSecondaryColor">#C9C8C3</Color>
-    <Color x:Key="TextMutedColor">#96958F</Color>
-    <Color x:Key="TextSubtleColor">#706F6A</Color>
+    <Color x:Key="TextPrimaryColor">#F2F1EC</Color>
+    <Color x:Key="TextSecondaryColor">#C9C7BE</Color>
+    <Color x:Key="TextMutedColor">#929087</Color>
+    <Color x:Key="TextSubtleColor">#6E6C64</Color>
 
-    <Color x:Key="ScrollThumbColor">#3E3E3B</Color>
-    <Color x:Key="ScrollThumbHoverColor">#565651</Color>
-    <Color x:Key="CanvasGridLineColor">#282826</Color>
-    <Color x:Key="CanvasGuideColor">#D97757</Color>
-    <Color x:Key="SelectionAccentColor">#55D97757</Color>
+    <Color x:Key="ScrollThumbColor">#3A3A35</Color>
+    <Color x:Key="ScrollThumbHoverColor">#52524B</Color>
+    <Color x:Key="CanvasGridLineColor">#252522</Color>
+    <Color x:Key="CanvasGuideColor">#EB4D2D</Color>
+    <Color x:Key="SelectionAccentColor">#44EB4D2D</Color>
 
     <!-- Brushes -->
     <SolidColorBrush x:Key="BgWindowBrush" Color="{StaticResource BgWindowColor}" />
@@ -73,6 +75,7 @@
     <SolidColorBrush x:Key="BgStatusBarBrush" Color="{StaticResource BgStatusBarColor}" />
     <SolidColorBrush x:Key="BgTabIdleBrush" Color="{StaticResource BgTabIdleColor}" />
     <SolidColorBrush x:Key="BgTabHoverBrush" Color="{StaticResource BgTabHoverColor}" />
+    <SolidColorBrush x:Key="BgTabActiveBrush" Color="{StaticResource BgTabActiveColor}" />
     <SolidColorBrush x:Key="BgContextMenuBrush" Color="{StaticResource BgContextMenuColor}" />
     <SolidColorBrush x:Key="BgTooltipBrush" Color="{StaticResource BgTooltipColor}" />
     <SolidColorBrush x:Key="BgBadgeBrush" Color="{StaticResource BgBadgeColor}" />
@@ -81,6 +84,7 @@
 
     <SolidColorBrush x:Key="BorderSubtleBrush" Color="{StaticResource BorderSubtleColor}" />
     <SolidColorBrush x:Key="BorderCardBrush" Color="{StaticResource BorderCardColor}" />
+    <SolidColorBrush x:Key="BorderStrongBrush" Color="{StaticResource BorderStrongColor}" />
 
     <SolidColorBrush x:Key="AccentAmberBrush" Color="{StaticResource AccentAmberColor}" />
     <SolidColorBrush x:Key="AccentAmberHoverBrush" Color="{StaticResource AccentAmberHoverColor}" />

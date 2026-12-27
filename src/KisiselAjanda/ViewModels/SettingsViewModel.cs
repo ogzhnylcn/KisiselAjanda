@@ -30,6 +30,25 @@ public class SettingsViewModel : ObservableObject
     private bool _isWhisperDownloading;
     private double _whisperDownloadPercent;
     private string _whisperActionMessage = string.Empty;
+    private int _activeSettingsTab; // 0 = Genel, 1 = Ses & Yedek, 2 = Bulut & Güncelleme
+
+    public int ActiveSettingsTab
+    {
+        get => _activeSettingsTab;
+        set
+        {
+            if (SetProperty(ref _activeSettingsTab, Math.Clamp(value, 0, 2)))
+            {
+                OnPropertyChanged(nameof(IsGeneralTab));
+                OnPropertyChanged(nameof(IsVoiceBackupTab));
+                OnPropertyChanged(nameof(IsCloudUpdateTab));
+            }
+        }
+    }
+
+    public bool IsGeneralTab => _activeSettingsTab == 0;
+    public bool IsVoiceBackupTab => _activeSettingsTab == 1;
+    public bool IsCloudUpdateTab => _activeSettingsTab == 2;
 
     public bool IsDarkTheme => _settings.ThemeMode == AppThemeMode.Dark;
     public bool IsLightTheme => _settings.ThemeMode == AppThemeMode.Light;
@@ -136,6 +155,9 @@ public class SettingsViewModel : ObservableObject
 
     public ObservableCollection<BackupFileInfo> Backups { get; } = new();
 
+    public ICommand SetGeneralTabCommand { get; }
+    public ICommand SetVoiceBackupTabCommand { get; }
+    public ICommand SetCloudUpdateTabCommand { get; }
     public ICommand SetDarkThemeCommand { get; }
     public ICommand SetLightThemeCommand { get; }
     public ICommand SetSidebarLeftCommand { get; }
@@ -182,6 +204,9 @@ public class SettingsViewModel : ObservableObject
         _settings = _settingsStore.Load();
         _settings.StartWithWindows = StartupService.IsEnabled();
 
+        SetGeneralTabCommand = new RelayCommand(() => ActiveSettingsTab = 0);
+        SetVoiceBackupTabCommand = new RelayCommand(() => ActiveSettingsTab = 1);
+        SetCloudUpdateTabCommand = new RelayCommand(() => ActiveSettingsTab = 2);
         SetDarkThemeCommand = new RelayCommand(() => SetTheme(AppThemeMode.Dark));
         SetLightThemeCommand = new RelayCommand(() => SetTheme(AppThemeMode.Light));
         SetSidebarLeftCommand = new RelayCommand(() => SetSidebarPosition(SidebarPosition.Left));

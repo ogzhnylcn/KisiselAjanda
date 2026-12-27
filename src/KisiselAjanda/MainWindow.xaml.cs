@@ -38,6 +38,7 @@ public partial class MainWindow : Window
         {
             SidebarContainer.Width = 0;
             SidebarContainer.Opacity = 0;
+            SidebarContainer.Margin = new Thickness(0);
             SidebarContainer.Visibility = Visibility.Collapsed;
         }
 
@@ -75,16 +76,24 @@ public partial class MainWindow : Window
         if (position == SidebarPosition.Right)
         {
             Grid.SetColumn(SidebarContainer, 2);
-            SidebarContainer.BorderThickness = new Thickness(1, 0, 0, 0);
+            SidebarContainer.Margin = ViewModel.IsSidebarVisible ? new Thickness(10, 0, 0, 0) : new Thickness(0);
             ReopenSidebarButton.HorizontalAlignment = System.Windows.HorizontalAlignment.Right;
-            ReopenSidebarButton.Margin = new Thickness(0, 8, 8, 0);
+            ReopenSidebarButton.Margin = new Thickness(0, 10, 10, 0);
         }
         else
         {
             Grid.SetColumn(SidebarContainer, 0);
-            SidebarContainer.BorderThickness = new Thickness(0, 0, 1, 0);
+            SidebarContainer.Margin = ViewModel.IsSidebarVisible ? new Thickness(0, 0, 10, 0) : new Thickness(0);
             ReopenSidebarButton.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
-            ReopenSidebarButton.Margin = new Thickness(8, 8, 0, 0);
+            ReopenSidebarButton.Margin = new Thickness(10, 10, 0, 0);
+        }
+    }
+
+    private void RoundedPanel_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && e.NewSize.Width > 0 && e.NewSize.Height > 0)
+        {
+            fe.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 10, 10);
         }
     }
 
@@ -234,7 +243,10 @@ public partial class MainWindow : Window
         if (open)
         {
             SidebarContainer.Visibility = Visibility.Visible;
-            var widthAnim = new DoubleAnimation(SidebarContainer.ActualWidth, 268, duration) { EasingFunction = ease };
+            SidebarContainer.Margin = ViewModel.SidebarPosition == SidebarPosition.Right
+                ? new Thickness(10, 0, 0, 0)
+                : new Thickness(0, 0, 10, 0);
+            var widthAnim = new DoubleAnimation(SidebarContainer.ActualWidth, 276, duration) { EasingFunction = ease };
             var fadeAnim = new DoubleAnimation(SidebarContainer.Opacity, 1.0, TimeSpan.FromMilliseconds(150)) { EasingFunction = ease };
             SidebarContainer.BeginAnimation(WidthProperty, widthAnim);
             SidebarContainer.BeginAnimation(OpacityProperty, fadeAnim);
@@ -245,7 +257,10 @@ public partial class MainWindow : Window
             widthAnim.Completed += (_, _) =>
             {
                 if (!ViewModel.IsSidebarVisible)
+                {
                     SidebarContainer.Visibility = Visibility.Collapsed;
+                    SidebarContainer.Margin = new Thickness(0);
+                }
             };
             var fadeAnim = new DoubleAnimation(SidebarContainer.Opacity, 0.0, TimeSpan.FromMilliseconds(140)) { EasingFunction = ease };
             SidebarContainer.BeginAnimation(WidthProperty, widthAnim);

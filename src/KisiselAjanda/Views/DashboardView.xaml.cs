@@ -135,7 +135,7 @@ public partial class DashboardView : System.Windows.Controls.UserControl
 
         var cur = Mouse.GetPosition(DashboardCanvas);
         var cw = Vm.CanvasViewportWidth;
-        var maxLeft = Math.Max(0, cw - w.PixelWidth - DashboardWidgetState.Gutter);
+        var maxLeft = Math.Max(0, cw - w.PixelWidth);
 
         double rawX = Math.Clamp(_dragStartLeft + (cur.X - _dragStartMouse.X), 0, maxLeft);
         double rawY = Math.Max(0, _dragStartTop + (cur.Y - _dragStartMouse.Y));
@@ -161,12 +161,12 @@ public partial class DashboardView : System.Windows.Controls.UserControl
             guideY1 = 0;
             guideY2 = Vm.CanvasHeight;
         }
-        double rightEdgeLeft = Math.Max(0, cw - DashboardWidgetState.Gutter - bw);
+        double rightEdgeLeft = Math.Max(0, cw - bw);
         if (Math.Abs(rawX - rightEdgeLeft) <= SnapThreshold && Math.Abs(rawX - rightEdgeLeft) < bestDx)
         {
             bestDx = Math.Abs(rawX - rightEdgeLeft);
             bestX = rightEdgeLeft;
-            guideX = cw - DashboardWidgetState.Gutter;
+            guideX = cw;
             guideY1 = 0;
             guideY2 = Vm.CanvasHeight;
         }
@@ -187,7 +187,8 @@ public partial class DashboardView : System.Windows.Controls.UserControl
             double oy = other.PosY;
             double ow = other.PixelWidth;
             double oh = other.RenderHeight;
-            double g = DashboardWidgetState.Gutter;
+            double g = DashboardViewModel.WidgetGapX;
+            double gy = DashboardViewModel.WidgetGapY;
 
             double[] xTargets = { ox, ox + ow - bw, ox + ow + g, ox - bw - g };
             double[] xLines = { ox, ox + ow, ox + ow + g, ox - g };
@@ -204,8 +205,8 @@ public partial class DashboardView : System.Windows.Controls.UserControl
                 }
             }
 
-            double[] yTargets = { oy, oy + oh - bh, oy + oh + 16, oy - bh - 16 };
-            double[] yLines = { oy, oy + oh, oy + oh + 16, oy - 16 };
+            double[] yTargets = { oy, oy + oh - bh, oy + oh + gy, oy - bh - gy };
+            double[] yLines = { oy, oy + oh, oy + oh + gy, oy - gy };
             for (int i = 0; i < yTargets.Length; i++)
             {
                 double d = Math.Abs(rawY - yTargets[i]);
@@ -220,14 +221,17 @@ public partial class DashboardView : System.Windows.Controls.UserControl
             }
         }
 
-        w.SetPixelPosition(bestX, cw);
-        w.PosY = bestY;
+        // Enforce strict ZERO-OVERLAP against all other visible Dashboard cards
+        var (safeX, safeY) = Vm.FindNonOverlappingMovePosition(w, bestX, bestY);
+
+        w.SetPixelPosition(safeX, cw);
+        w.PosY = safeY;
         Vm.UpdateCanvasHeight();
 
-        if (guideX.HasValue) ShowVerticalGuide(guideX.Value, guideY1, guideY2);
+        if (guideX.HasValue && Math.Abs(safeX - bestX) < 1.0) ShowVerticalGuide(guideX.Value, guideY1, guideY2);
         else VerticalGuideLine.Visibility = Visibility.Collapsed;
 
-        if (guideY.HasValue) ShowHorizontalGuide(guideY.Value, guideX1, guideX2);
+        if (guideY.HasValue && Math.Abs(safeY - bestY) < 1.0) ShowHorizontalGuide(guideY.Value, guideX1, guideX2);
         else HorizontalGuideLine.Visibility = Visibility.Collapsed;
     }
 
@@ -286,23 +290,24 @@ public partial class DashboardView : System.Windows.Controls.UserControl
     {
         if (Vm == null) return;
         var cw = Vm.CanvasViewportWidth;
-        var maxCardW = Math.Max(DashboardWidgetState.MinPixelWidth, cw - w.PixelLeft - DashboardWidgetState.Gutter);
+        var maxCardW = Math.Max(DashboardWidgetState.MinPixelWidth, cw - w.PixelLeft);
 
         double? guideX = null;
         double guideY1 = w.PosY, guideY2 = w.PosY + (rawH ?? w.RenderHeight);
         double? guideY = null;
         double guideX1 = w.PixelLeft, guideX2 = w.PixelLeft + (rawW ?? w.PixelWidth);
 
+        double desiredW = rawW.HasValue ? Math.Clamp(rawW.Value, DashboardWidgetState.MinPixelWidth, maxCardW) : w.PixelWidth;
+        double desiredH = rawH.HasValue ? Math.Clamp(rawH.Value, DashboardWidgetState.MinHeight, DashboardWidgetState.MaxHeight) : w.Height;
+
         if (rawW.HasValue)
         {
-            double bestW = Math.Clamp(rawW.Value, DashboardWidgetState.MinPixelWidth, maxCardW);
             double bestDx = SnapThreshold + 1;
 
-            // Snap right edge to canvas right edge
-            if (Math.Abs(bestW - maxCardW) <= SnapThreshold)
+            if (Math.Abs(desiredW - maxCardW) <= SnapThreshold)
             {
-                bestDx = Math.Abs(bestW - maxCardW);
-                bestW = maxCardW;
+                bestDx = Math.Abs(desiredW - maxCardW);
+                desiredW = maxCardW;
                 guideX = w.PixelLeft + maxCardW;
                 guideY1 = 0;
                 guideY2 = Vm.CanvasHeight;
@@ -316,28 +321,25 @@ public partial class DashboardView : System.Windows.Controls.UserControl
                 double ow = other.PixelWidth;
                 double oh = other.RenderHeight;
 
-                double candRight = w.PixelLeft + bestW;
-                foreach (var targetRight in new[] { ox + ow, ox - DashboardWidgetState.Gutter })
+                double candRight = w.PixelLeft + desiredW;
+                foreach (var targetRight in new[] { ox + ow, ox - DashboardViewModel.WidgetGapX })
                 {
                     double d = Math.Abs(candRight - targetRight);
                     var snappedW = targetRight - w.PixelLeft;
                     if (d <= SnapThreshold && d < bestDx && snappedW >= DashboardWidgetState.MinPixelWidth && snappedW <= maxCardW)
                     {
                         bestDx = d;
-                        bestW = snappedW;
+                        desiredW = snappedW;
                         guideX = targetRight;
                         guideY1 = Math.Min(w.PosY, oy);
-                        guideY2 = Math.Max(w.PosY + (rawH ?? w.RenderHeight), oy + oh);
+                        guideY2 = Math.Max(w.PosY + desiredH, oy + oh);
                     }
                 }
             }
-
-            w.SetPixelWidth(bestW, cw);
         }
 
         if (rawH.HasValue)
         {
-            double bestH = Math.Clamp(rawH.Value, DashboardWidgetState.MinHeight, DashboardWidgetState.MaxHeight);
             double bestDy = SnapThreshold + 1;
 
             foreach (var other in Vm.AllWidgets)
@@ -348,31 +350,34 @@ public partial class DashboardView : System.Windows.Controls.UserControl
                 double ow = other.PixelWidth;
                 double oh = other.RenderHeight;
 
-                double candBottom = w.PosY + bestH;
-                foreach (var targetBottom in new[] { oy + oh, oy - 16 })
+                double candBottom = w.PosY + desiredH;
+                foreach (var targetBottom in new[] { oy + oh, oy - DashboardViewModel.WidgetGapY })
                 {
                     double d = Math.Abs(candBottom - targetBottom);
                     var snappedH = targetBottom - w.PosY;
                     if (d <= SnapThreshold && d < bestDy && snappedH >= DashboardWidgetState.MinHeight && snappedH <= DashboardWidgetState.MaxHeight)
                     {
                         bestDy = d;
-                        bestH = snappedH;
+                        desiredH = snappedH;
                         guideY = targetBottom;
                         guideX1 = Math.Min(w.PixelLeft, ox);
-                        guideX2 = Math.Max(w.PixelLeft + w.PixelWidth, ox + ow);
+                        guideX2 = Math.Max(w.PixelLeft + desiredW, ox + ow);
                     }
                 }
             }
-
-            w.Height = bestH;
         }
+
+        // Enforce strict ZERO-OVERLAP while resizing
+        var (safeW, safeH) = Vm.ClampNonOverlappingResize(w, desiredW, rawH.HasValue ? desiredH : w.RenderHeight);
+        if (rawW.HasValue) w.SetPixelWidth(safeW, cw);
+        if (rawH.HasValue && !w.IsCollapsed) w.Height = safeH;
 
         Vm.UpdateCanvasHeight();
 
-        if (guideX.HasValue) ShowVerticalGuide(guideX.Value, guideY1, guideY2);
+        if (guideX.HasValue && rawW.HasValue && Math.Abs(safeW - desiredW) < 1.0) ShowVerticalGuide(guideX.Value, guideY1, guideY2);
         else VerticalGuideLine.Visibility = Visibility.Collapsed;
 
-        if (guideY.HasValue) ShowHorizontalGuide(guideY.Value, guideX1, guideX2);
+        if (guideY.HasValue && rawH.HasValue && Math.Abs(safeH - desiredH) < 1.0) ShowHorizontalGuide(guideY.Value, guideX1, guideX2);
         else HorizontalGuideLine.Visibility = Visibility.Collapsed;
     }
 

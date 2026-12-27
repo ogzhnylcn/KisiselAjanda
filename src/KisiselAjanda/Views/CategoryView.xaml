@@ -1,7 +1,7 @@
 <UserControl x:Class="KisiselAjanda.Views.CategoryView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             Background="{DynamicResource BgContentBrush}"
+             Background="Transparent"
              FontFamily="{StaticResource UiFont}">
     <Grid Margin="26,20,26,24">
         <Grid.RowDefinitions>
@@ -29,8 +29,9 @@
 
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Style="{StaticResource IconButtonStyle}" Command="{Binding PickIconCommand}" ToolTip="İkon ve renk seç" Margin="0,0,10,0">
-                    <Border Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderCardBrush}" BorderThickness="1"
-                            CornerRadius="8" Width="40" Height="40">
+                    <Border Background="{Binding ColorHex, Converter={StaticResource HexToBrush}, ConverterParameter=0.16}"
+                            BorderBrush="{Binding ColorHex, Converter={StaticResource HexToBrush}, ConverterParameter=0.40}"
+                            BorderThickness="1" CornerRadius="9" Width="40" Height="40">
                         <Path Data="{Binding IconKey, Converter={StaticResource IconKeyToGeometry}}"
                               Stroke="{Binding ColorHex, Converter={StaticResource HexToBrush}}"
                               StrokeThickness="1.9" Width="20" Height="20" Stretch="Uniform" />

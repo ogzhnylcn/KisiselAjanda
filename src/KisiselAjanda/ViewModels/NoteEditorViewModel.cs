@@ -96,12 +96,12 @@ public class NoteBlockViewModel : ObservableObject
 
     public string TypeAccentHex => Type switch
     {
-        BlockType.Text => "#95948E",
+        BlockType.Text => "#929087",
         BlockType.Checklist => "#5BB98B",
-        BlockType.Code => "#6FA8DC",
-        BlockType.Image => "#D97757",
-        BlockType.Pdf => "#E06C75",
-        _ => "#95948E"
+        BlockType.Code => "#7CA6D1",
+        BlockType.Image => "#DF9F49",
+        BlockType.Pdf => "#EB4D2D",
+        _ => "#929087"
     };
 
     public bool IsDictating
@@ -599,6 +599,10 @@ public class NoteEditorViewModel : ObservableObject
             if (Blocks.Count == 0)
                 Blocks.Add(WrapBlock(new NoteBlock { Type = BlockType.Text, Content = "", PosX = 24, PosY = 24, BlockWidth = 520, ZIndex = 1 }));
 
+            // Separate any legacy overlapping blocks cleanly without moving non-overlapping ones
+            foreach (var b in Blocks.OrderBy(x => x.PosY).ThenBy(x => x.PosX).ToList())
+                EnsureBlockNotOverlapping(b);
+
             UpdateCanvasBounds();
             NotifyAllMeta();
         }
@@ -694,12 +698,159 @@ public class NoteEditorViewModel : ObservableObject
         NotifyAllMeta();
     }
 
+    public const double MinBlockGap = 12.0;
+    private const double OverlapEpsilon = 0.5;
+
     public void BringBlockToFront(NoteBlockViewModel block)
     {
         var maxZ = Blocks.Count > 0 ? Blocks.Max(b => b.ZIndex) : 0;
         if (block.ZIndex < maxZ || maxZ == 0)
         {
             block.ZIndex = maxZ + 1;
+        }
+    }
+
+    public static bool RectsOverlap(double x1, double y1, double w1, double h1, double x2, double y2, double w2, double h2, double gap = MinBlockGap)
+        => x1 < x2 + w2 + gap - OverlapEpsilon &&
+           x1 + w1 + gap - OverlapEpsilon > x2 &&
+           y1 < y2 + h2 + gap - OverlapEpsilon &&
+           y1 + h1 + gap - OverlapEpsilon > y2;
+
+    public (double X, double Y) FindNonOverlappingMovePosition(
+        NoteBlockViewModel moving,
+        double targetX,
+        double targetY,
+        Func<NoteBlockViewModel, double>? heightLookup = null)
+    {
+        double GetH(NoteBlockViewModel b) => Math.Max(NoteBlockViewModel.MinBlockHeight, heightLookup?.Invoke(b) ?? b.EstimateHeight());
+
+        double mw = moving.BlockWidth;
+        double mh = GetH(moving);
+        double tx = Math.Max(4, targetX);
+        double ty = Math.Max(4, targetY);
+
+        bool HasOverlap(double cx, double cy)
+        {
+            foreach (var o in Blocks)
+            {
+                if (ReferenceEquals(o, moving)) continue;
+                if (RectsOverlap(cx, cy, mw, mh, o.PosX, o.PosY, o.BlockWidth, GetH(o)))
+                    return true;
+            }
+            return false;
+        }
+
+        if (!HasOverlap(tx, ty))
+            return (tx, ty);
+
+        // Try sliding smoothly along X only or Y only
+        if (!HasOverlap(tx, moving.PosY))
+            return (tx, moving.PosY);
+        if (!HasOverlap(moving.PosX, ty))
+            return (moving.PosX, ty);
+
+        // Build clean adjacent candidates around all overlapping obstacles (lets user pass cleanly to the other side!)
+        var candidates = new List<(double X, double Y)>();
+        foreach (var o in Blocks)
+        {
+            if (ReferenceEquals(o, moving)) continue;
+            double ox = o.PosX, oy = o.PosY, ow = o.BlockWidth, oh = GetH(o);
+            if (!RectsOverlap(tx, ty, mw, mh, ox, oy, ow, oh)) continue;
+
+            candidates.Add((ox + ow + MinBlockGap, ty));
+            if (ox - mw - MinBlockGap >= 4) candidates.Add((ox - mw - MinBlockGap, ty));
+            candidates.Add((tx, oy + oh + MinBlockGap));
+            if (oy - mh - MinBlockGap >= 4) candidates.Add((tx, oy - mh - MinBlockGap));
+        }
+
+        (double X, double Y)? best = null;
+        double bestDistSq = double.MaxValue;
+        foreach (var c in candidates)
+        {
+            double cx = Math.Max(4, c.X);
+            double cy = Math.Max(4, c.Y);
+            if (HasOverlap(cx, cy)) continue;
+            double dx = cx - tx;
+            double dy = cy - ty;
+            double distSq = dx * dx + dy * dy;
+            if (distSq < bestDistSq)
+            {
+                bestDistSq = distSq;
+                best = (cx, cy);
+            }
+        }
+
+        return best ?? (moving.PosX, moving.PosY);
+    }
+
+    public (double Width, double Height) ClampNonOverlappingResize(
+        NoteBlockViewModel resizing,
+        double targetW,
+        double targetH,
+        Func<NoteBlockViewModel, double>? heightLookup = null)
+    {
+        double GetH(NoteBlockViewModel b) => Math.Max(NoteBlockViewModel.MinBlockHeight, heightLookup?.Invoke(b) ?? b.EstimateHeight());
+
+        double w = Math.Clamp(targetW, NoteBlockViewModel.MinBlockWidth, NoteBlockViewModel.MaxBlockWidth);
+        double h = Math.Clamp(targetH, NoteBlockViewModel.MinBlockHeight, NoteBlockViewModel.MaxBlockHeight);
+        double rx = resizing.PosX;
+        double ry = resizing.PosY;
+
+        foreach (var o in Blocks)
+        {
+            if (ReferenceEquals(o, resizing)) continue;
+            double ox = o.PosX, oy = o.PosY, ow = o.BlockWidth, oh = GetH(o);
+
+            // Block sits directly to the right with vertical band overlap -> clamp right edge
+            if (ry < oy + oh + MinBlockGap - OverlapEpsilon && ry + h + MinBlockGap - OverlapEpsilon > oy && ox >= rx + NoteBlockViewModel.MinBlockWidth)
+            {
+                double maxW = ox - rx - MinBlockGap;
+                if (maxW >= NoteBlockViewModel.MinBlockWidth)
+                    w = Math.Min(w, maxW);
+            }
+
+            // Block sits directly below with horizontal band overlap -> clamp bottom edge
+            if (rx < ox + ow + MinBlockGap - OverlapEpsilon && rx + w + MinBlockGap - OverlapEpsilon > ox && oy >= ry + NoteBlockViewModel.MinBlockHeight)
+            {
+                double maxH = oy - ry - MinBlockGap;
+                if (maxH >= NoteBlockViewModel.MinBlockHeight)
+                    h = Math.Min(h, maxH);
+            }
+        }
+
+        // Final safeguard against corner-diagonal intrusion
+        foreach (var o in Blocks)
+        {
+            if (ReferenceEquals(o, resizing)) continue;
+            if (RectsOverlap(rx, ry, w, h, o.PosX, o.PosY, o.BlockWidth, GetH(o)))
+            {
+                return (resizing.BlockWidth, GetH(resizing));
+            }
+        }
+
+        return (w, h);
+    }
+
+    public void EnsureBlockNotOverlapping(NoteBlockViewModel target, Func<NoteBlockViewModel, double>? heightLookup = null)
+    {
+        double GetH(NoteBlockViewModel b) => Math.Max(NoteBlockViewModel.MinBlockHeight, heightLookup?.Invoke(b) ?? b.EstimateHeight());
+        double mw = target.BlockWidth;
+        double mh = GetH(target);
+
+        for (int iter = 0; iter < 30; iter++)
+        {
+            NoteBlockViewModel? blocker = null;
+            foreach (var o in Blocks)
+            {
+                if (ReferenceEquals(o, target)) continue;
+                if (RectsOverlap(target.PosX, target.PosY, mw, mh, o.PosX, o.PosY, o.BlockWidth, GetH(o)))
+                {
+                    blocker = o;
+                    break;
+                }
+            }
+            if (blocker == null) break;
+            target.PosY = blocker.PosY + GetH(blocker) + MinBlockGap;
         }
     }
 
@@ -748,7 +899,7 @@ public class NoteEditorViewModel : ObservableObject
         foreach (var b in Blocks)
         {
             maxRight = Math.Max(maxRight, b.PosX + b.BlockWidth + 280);
-            maxBottom = Math.Max(maxBottom, b.PosY + b.EstimateHeight() + 280);
+            maxBottom = Math.Max(maxBottom, b.PosY + b.EstimateHeight() + 340);
         }
         CanvasWidth = maxRight;
         CanvasHeight = maxBottom;
@@ -934,7 +1085,9 @@ public class NoteEditorViewModel : ObservableObject
         block.BlockWidth = NoteBlockViewModel.GetDefaultWidth(block.Type);
         block.ZIndex = (Blocks.Count > 0 ? Blocks.Max(b => b.ZIndex) : 0) + 1;
 
-        Blocks.Add(WrapBlock(block));
+        var wrapped = WrapBlock(block);
+        Blocks.Add(wrapped);
+        EnsureBlockNotOverlapping(wrapped);
         _hasUserModifiedDraft = true;
         _isDraft = false;
         UpdateCanvasBounds();
@@ -1029,7 +1182,9 @@ public class NoteEditorViewModel : ObservableObject
         block.BlockWidth = NoteBlockViewModel.GetDefaultWidth(block.Type);
         block.ZIndex = (Blocks.Count > 0 ? Blocks.Max(b => b.ZIndex) : 0) + 1;
 
-        Blocks.Add(WrapBlock(block));
+        var wrapped = WrapBlock(block);
+        Blocks.Add(wrapped);
+        EnsureBlockNotOverlapping(wrapped);
         _hasUserModifiedDraft = true;
         _isDraft = false;
         UpdateCanvasBounds();

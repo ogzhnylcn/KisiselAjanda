@@ -327,17 +327,17 @@ public class AjandaCoreTests : IDisposable
                 Assert.Equal(240, reloaded2d.Blocks[0].BlockHeight);
                 Assert.Equal(4, reloaded2d.Blocks[0].ZIndex);
 
-                // 2b) Drag-and-drop a PDF onto the 2D canvas -> creates BlockType.Pdf at drop coordinates
+                // 2b) Drag-and-drop a PDF onto a free 2D canvas spot -> creates BlockType.Pdf at drop coordinates
                 var droppedPdfPath = Path.Combine(_tempDir, "Sunum_Taslagi.pdf");
                 File.WriteAllBytes(droppedPdfPath, "%PDF-1.4\n% test pdf content"u8.ToArray());
-                var addedCount = editedNoteVm.AttachDroppedFiles(new[] { droppedPdfPath }, 360, 220);
+                var addedCount = editedNoteVm.AttachDroppedFiles(new[] { droppedPdfPath }, 120, 120);
                 Assert.Equal(1, addedCount);
                 editedNoteVm.SaveImmediately();
                 var reloadedWithPdf = _repo.GetNoteById(editedNoteVm.NoteId, includeBlocks: true)!;
                 var droppedPdfBlock = reloadedWithPdf.Blocks.Single(b => b.Type == BlockType.Pdf);
                 Assert.Equal("Sunum_Taslagi.pdf", droppedPdfBlock.Content);
-                Assert.Equal(360, droppedPdfBlock.PosX);
-                Assert.Equal(220, droppedPdfBlock.PosY);
+                Assert.Equal(120, droppedPdfBlock.PosX);
+                Assert.Equal(120, droppedPdfBlock.PosY);
                 Assert.StartsWith("Media/pdf_", droppedPdfBlock.ImageRelativePath);
 
                 // Create a second uncategorized note and verify 'Kategorize Edilmemiş' sits at the BOTTOM of CategoryTree
@@ -410,7 +410,17 @@ public class AjandaCoreTests : IDisposable
                 mainVm.UnpinItem(firstCat.Id, isCategory: true);
                 Assert.DoesNotContain(mainVm.PinnedItems, p => p.Id == firstCat.Id);
 
-                // Verify live Kömür & Kâğıt Dark <-> Light theme switching
+                // Verify top-tabbed SettingsViewModel tab switching
+                var settingsVm = (ViewModels.SettingsViewModel)mainVm.Tabs.First(t => t.Kind == TabKind.Settings).Content;
+                Assert.True(settingsVm.IsGeneralTab);
+                settingsVm.SetVoiceBackupTabCommand.Execute(null);
+                Assert.True(settingsVm.IsVoiceBackupTab);
+                settingsVm.SetCloudUpdateTabCommand.Execute(null);
+                Assert.True(settingsVm.IsCloudUpdateTab);
+                settingsVm.SetGeneralTabCommand.Execute(null);
+                Assert.True(settingsVm.IsGeneralTab);
+
+                // Verify live Swiss Studio Dark <-> Light theme switching
                 ThemeManager.ApplyTheme(AppThemeMode.Light);
                 Assert.False(ThemeManager.IsDark);
                 ThemeManager.ApplyTheme(AppThemeMode.Dark);
@@ -816,6 +826,12 @@ public class AjandaCoreTests : IDisposable
         var opt = new Controls.CategoryOption { CategoryId = "c1", DisplayName = "Masaüstü Araçlar" };
         Assert.Equal("Masaüstü Araçlar", opt.ToString());
 
+        // HexToBrushConverter translucent opacity parameter (Stil 5 Mini Icon Badges)
+        var hexConv = new Converters.HexToBrushConverter();
+        var tinted = Assert.IsType<System.Windows.Media.SolidColorBrush>(
+            hexConv.Convert("#EB4D2D", typeof(System.Windows.Media.Brush), "0.16", System.Globalization.CultureInfo.InvariantCulture));
+        Assert.InRange(tinted.Color.A, (byte)38, (byte)44);
+
         // Reset restores defaults
         reloadedSmooth.ResetLayoutCommand.Execute(null);
         Assert.False(reloadedSmooth.PinnedWidget.IsHidden);
@@ -841,5 +857,104 @@ public class AjandaCoreTests : IDisposable
         blockVm.LastCaretIndex = "Bugün ".Length;
         blockVm.InsertDictatedText("mutlaka");
         Assert.Equal("Bugün mutlaka yapılacaklar: markete uğra.", blockVm.Content);
+    }
+
+    [Fact]
+    public void NoteEditor_ZeroOverlap_BlocksNeverOverlapOnMoveResizeOrDrop()
+    {
+        var media = new MediaService(_paths);
+        var note = _repo.SaveNote(new NoteItem
+        {
+            Title = "Çakışma Testi",
+            Blocks = new()
+            {
+                new() { Type = BlockType.Text, Content = "Blok A", PosX = 24, PosY = 24, BlockWidth = 400, BlockHeight = 160, ZIndex = 1 },
+                new() { Type = BlockType.Text, Content = "Blok B", PosX = 480, PosY = 24, BlockWidth = 360, BlockHeight = 160, ZIndex = 2 }
+            }
+        });
+
+        var vm = new ViewModels.NoteEditorViewModel(
+            _repo, media, _paths, note.Id,
+            _ => { }, (_, _, _, _) => { }, _ => { }, _ => { });
+        var blockA = vm.Blocks[0];
+        var blockB = vm.Blocks[1];
+
+        // 1) Attempting to drag Block B directly on top of Block A must NEVER produce an overlap
+        var (safeX, safeY) = vm.FindNonOverlappingMovePosition(blockB, 100, 50);
+        Assert.False(ViewModels.NoteEditorViewModel.RectsOverlap(
+            safeX, safeY, blockB.BlockWidth, blockB.BlockHeight,
+            blockA.PosX, blockA.PosY, blockA.BlockWidth, blockA.BlockHeight));
+
+        // 2) Attempting to resize Block A rightwards into Block B stops cleanly at MinBlockGap before Block B
+        var (clampedW, _) = vm.ClampNonOverlappingResize(blockA, 600, blockA.BlockHeight);
+        Assert.Equal(blockB.PosX - blockA.PosX - ViewModels.NoteEditorViewModel.MinBlockGap, clampedW);
+        Assert.False(ViewModels.NoteEditorViewModel.RectsOverlap(
+            blockA.PosX, blockA.PosY, clampedW, blockA.BlockHeight,
+            blockB.PosX, blockB.PosY, blockB.BlockWidth, blockB.BlockHeight));
+
+        // 3) Dropping a file right on top of Block A pushes the new block cleanly out of overlap
+        var pdfPath = Path.Combine(_tempDir, "OverlapCheck.pdf");
+        File.WriteAllBytes(pdfPath, "%PDF-1.4\n"u8.ToArray());
+        Assert.Equal(1, vm.AttachDroppedFiles(new[] { pdfPath }, 40, 40));
+        var pdfBlock = vm.Blocks.Single(b => b.Type == BlockType.Pdf);
+        Assert.False(ViewModels.NoteEditorViewModel.RectsOverlap(
+            pdfBlock.PosX, pdfBlock.PosY, pdfBlock.BlockWidth, pdfBlock.EstimateHeight(),
+            blockA.PosX, blockA.PosY, blockA.BlockWidth, blockA.BlockHeight));
+    }
+
+    [Fact]
+    public void Dashboard_ZeroOverlapAndCollapseCompaction_WorkCleanly()
+    {
+        var settingsStore = new SettingsStore(_paths);
+        var dashVm = new ViewModels.DashboardViewModel(_repo, (_, _) => { }, () => { }, () => { }, settingsStore);
+        dashVm.UpdateViewportWidth(1200);
+
+        // 1) Default layout has ZERO overlaps between any pair of widgets
+        for (int i = 0; i < dashVm.AllWidgets.Count; i++)
+        {
+            for (int j = i + 1; j < dashVm.AllWidgets.Count; j++)
+            {
+                var a = dashVm.AllWidgets[i];
+                var b = dashVm.AllWidgets[j];
+                Assert.False(ViewModels.DashboardViewModel.WidgetsOverlap(
+                    a.PixelLeft, a.PosY, a.PixelWidth, a.RenderHeight,
+                    b.PixelLeft, b.PosY, b.PixelWidth, b.RenderHeight),
+                    $"Default widgets {a.WidgetId} and {b.WidgetId} overlapped!");
+            }
+        }
+
+        // 2) Trying to drag MaintenanceWidget on top of ActiveWidget is blocked from overlapping
+        var (safeX, safeY) = dashVm.FindNonOverlappingMovePosition(dashVm.MaintenanceWidget, 80, 40);
+        Assert.False(ViewModels.DashboardViewModel.WidgetsOverlap(
+            safeX, safeY, dashVm.MaintenanceWidget.PixelWidth, dashVm.MaintenanceWidget.RenderHeight,
+            dashVm.ActiveWidget.PixelLeft, dashVm.ActiveWidget.PosY, dashVm.ActiveWidget.PixelWidth, dashVm.ActiveWidget.RenderHeight));
+
+        // 3) Trying to resize ActiveWidget rightwards into MaintenanceWidget or downwards into PaymentsWidget clamps cleanly
+        var (clampedW, clampedH) = dashVm.ClampNonOverlappingResize(dashVm.ActiveWidget, 950, 500);
+        Assert.True(dashVm.ActiveWidget.PixelLeft + clampedW + ViewModels.DashboardViewModel.WidgetGapX <= dashVm.MaintenanceWidget.PixelLeft + 0.5);
+        Assert.True(dashVm.ActiveWidget.PosY + clampedH + ViewModels.DashboardViewModel.WidgetGapY <= dashVm.PaymentsWidget.PosY + 0.5);
+
+        // 4) Collapsing ActiveWidget pulls PaymentsWidget right up (closing the empty vertical gap!)
+        dashVm.ToggleWidgetCollapsed(ViewModels.DashboardViewModel.ActiveWidgetId);
+        Assert.True(dashVm.ActiveWidget.IsCollapsed);
+        Assert.Equal(ViewModels.DashboardWidgetState.CollapsedHeight + ViewModels.DashboardViewModel.WidgetGapY, dashVm.PaymentsWidget.PosY);
+        Assert.Equal(304, dashVm.PinnedWidget.PosY); // Right column remains undisturbed
+
+        // 5) Expanding ActiveWidget pushes PaymentsWidget cleanly back down with zero overlap
+        dashVm.ToggleWidgetCollapsed(ViewModels.DashboardViewModel.ActiveWidgetId);
+        Assert.False(dashVm.ActiveWidget.IsCollapsed);
+        Assert.Equal(288 + ViewModels.DashboardViewModel.WidgetGapY, dashVm.PaymentsWidget.PosY);
+
+        // 6) Hiding MaintenanceWidget pulls PinnedWidget right up to Y=0, and showing it again pushes PinnedWidget cleanly back down
+        dashVm.HideWidget(ViewModels.DashboardViewModel.MaintenanceWidgetId);
+        Assert.Equal(0, dashVm.PinnedWidget.PosY);
+        dashVm.ShowWidget(ViewModels.DashboardViewModel.MaintenanceWidgetId);
+        Assert.Equal(288 + ViewModels.DashboardViewModel.WidgetGapY, dashVm.PinnedWidget.PosY);
+
+        // 7) Collapsing bottom card first, then top card, pulls collapsed bottom card directly under collapsed top card (no empty gap!)
+        dashVm.ToggleWidgetCollapsed(ViewModels.DashboardViewModel.PinnedWidgetId);
+        Assert.Equal(304, dashVm.PinnedWidget.PosY);
+        dashVm.ToggleWidgetCollapsed(ViewModels.DashboardViewModel.MaintenanceWidgetId);
+        Assert.Equal(ViewModels.DashboardWidgetState.CollapsedHeight + ViewModels.DashboardViewModel.WidgetGapY, dashVm.PinnedWidget.PosY);
     }
 }

@@ -12,10 +12,11 @@ public partial class NoteEditorView : System.Windows.Controls.UserControl
 {
     private const double SnapThreshold = 8.0;
 
-    private double _rawDragX;
-    private double _rawDragY;
-    private double _rawResizeW;
-    private double _rawResizeH;
+    private System.Windows.Point _dragStartMouse;
+    private double _dragStartX;
+    private double _dragStartY;
+    private double _dragStartW;
+    private double _dragStartH;
     private bool _snappedX;
     private bool _snappedY;
 
@@ -92,6 +93,17 @@ public partial class NoteEditorView : System.Windows.Controls.UserControl
         }
     }
 
+    private double GetActualBlockHeight(NoteBlockViewModel block)
+    {
+        if (block.BlockHeight > 0) return block.BlockHeight;
+        if (BlocksItemsControl.ItemContainerGenerator.ContainerFromItem(block) is FrameworkElement container &&
+            container.ActualHeight >= NoteBlockViewModel.MinBlockHeight)
+        {
+            return container.ActualHeight;
+        }
+        return block.EstimateHeight();
+    }
+
     #region Smart Alignment Guides (Revealed ONLY While Dragging or Resizing)
 
     private void ShowDragGrid(bool visible)
@@ -129,9 +141,13 @@ public partial class NoteEditorView : System.Windows.Controls.UserControl
         HorizontalGuideLine.Visibility = Visibility.Visible;
     }
 
-    private void ApplyMoveSmartSnap(NoteBlockViewModel moving, double rawX, double rawY, double movingH)
+    private void ApplyMoveSmartSnapWithCollision(NoteBlockViewModel moving, double rawX, double rawY)
     {
+        if (EditorVm == null) return;
         double w = moving.BlockWidth;
+        double movingH = GetActualBlockHeight(moving);
+        double gap = NoteEditorViewModel.MinBlockGap;
+
         double bestX = rawX;
         double bestDx = SnapThreshold + 1;
         double? guideX = null;
@@ -149,7 +165,7 @@ public partial class NoteEditorView : System.Windows.Controls.UserControl
             bestX = 24.0;
             guideX = 24.0;
             guideY1 = 0;
-            guideY2 = Math.Max(rawY + movingH, EditorVm?.CanvasHeight ?? 600);
+            guideY2 = Math.Max(rawY + movingH, EditorVm.CanvasHeight);
         }
         if (Math.Abs(rawY - 24.0) <= SnapThreshold)
         {
@@ -157,140 +173,139 @@ public partial class NoteEditorView : System.Windows.Controls.UserControl
             bestY = 24.0;
             guideY = 24.0;
             guideX1 = 0;
-            guideX2 = Math.Max(rawX + w, EditorVm?.CanvasWidth ?? 800);
+            guideX2 = Math.Max(rawX + w, EditorVm.CanvasWidth);
         }
 
-        if (EditorVm != null)
+        foreach (var other in EditorVm.Blocks)
         {
-            foreach (var other in EditorVm.Blocks)
+            if (ReferenceEquals(other, moving)) continue;
+            double ox = other.PosX;
+            double oy = other.PosY;
+            double ow = other.BlockWidth;
+            double oh = GetActualBlockHeight(other);
+
+            double[] xTargets = { ox, ox + ow - w, ox + ow + gap, ox - w - gap, ox + (ow - w) / 2.0 };
+            double[] xLines = { ox, ox + ow, ox + ow + gap, ox - gap, ox + ow / 2.0 };
+
+            for (int i = 0; i < xTargets.Length; i++)
             {
-                if (ReferenceEquals(other, moving)) continue;
-                double ox = other.PosX;
-                double oy = other.PosY;
-                double ow = other.BlockWidth;
-                double oh = other.EstimateHeight();
-
-                // Horizontal snap candidates: Left->Left, Right->Right, Left->Right+16, Right->Left-16, Center->Center
-                double[] xTargets = { ox, ox + ow - w, ox + ow + 16, ox - w - 16, ox + (ow - w) / 2.0 };
-                double[] xLines = { ox, ox + ow, ox + ow + 16, ox - 16, ox + ow / 2.0 };
-
-                for (int i = 0; i < xTargets.Length; i++)
+                double d = Math.Abs(rawX - xTargets[i]);
+                if (d <= SnapThreshold && d < bestDx)
                 {
-                    double d = Math.Abs(rawX - xTargets[i]);
-                    if (d <= SnapThreshold && d < bestDx)
-                    {
-                        bestDx = d;
-                        bestX = Math.Max(4, xTargets[i]);
-                        guideX = xLines[i];
-                        guideY1 = Math.Min(rawY, oy);
-                        guideY2 = Math.Max(rawY + movingH, oy + oh);
-                    }
+                    bestDx = d;
+                    bestX = Math.Max(4, xTargets[i]);
+                    guideX = xLines[i];
+                    guideY1 = Math.Min(rawY, oy);
+                    guideY2 = Math.Max(rawY + movingH, oy + oh);
                 }
+            }
 
-                // Vertical snap candidates: Top->Top, Bottom->Bottom, Top->Bottom+16, Bottom->Top-16, Center->Center
-                double[] yTargets = { oy, oy + oh - movingH, oy + oh + 16, oy - movingH - 16, oy + (oh - movingH) / 2.0 };
-                double[] yLines = { oy, oy + oh, oy + oh + 16, oy - 16, oy + oh / 2.0 };
+            double[] yTargets = { oy, oy + oh - movingH, oy + oh + gap, oy - movingH - gap, oy + (oh - movingH) / 2.0 };
+            double[] yLines = { oy, oy + oh, oy + oh + gap, oy - gap, oy + oh / 2.0 };
 
-                for (int i = 0; i < yTargets.Length; i++)
+            for (int i = 0; i < yTargets.Length; i++)
+            {
+                double d = Math.Abs(rawY - yTargets[i]);
+                if (d <= SnapThreshold && d < bestDy)
                 {
-                    double d = Math.Abs(rawY - yTargets[i]);
-                    if (d <= SnapThreshold && d < bestDy)
-                    {
-                        bestDy = d;
-                        bestY = Math.Max(4, yTargets[i]);
-                        guideY = yLines[i];
-                        guideX1 = Math.Min(rawX, ox);
-                        guideX2 = Math.Max(rawX + w, ox + ow);
-                    }
+                    bestDy = d;
+                    bestY = Math.Max(4, yTargets[i]);
+                    guideY = yLines[i];
+                    guideX1 = Math.Min(rawX, ox);
+                    guideX2 = Math.Max(rawX + w, ox + ow);
                 }
             }
         }
 
-        _snappedX = guideX.HasValue;
-        _snappedY = guideY.HasValue;
+        // Enforce strict ZERO-OVERLAP against all other blocks
+        var (safeX, safeY) = EditorVm.FindNonOverlappingMovePosition(moving, bestX, bestY, GetActualBlockHeight);
 
-        moving.PosX = Math.Max(4, bestX);
-        moving.PosY = Math.Max(4, bestY);
+        _snappedX = guideX.HasValue && Math.Abs(safeX - bestX) < 1.0;
+        _snappedY = guideY.HasValue && Math.Abs(safeY - bestY) < 1.0;
 
-        if (guideX.HasValue) ShowVerticalGuide(guideX.Value, guideY1, guideY2);
+        moving.PosX = safeX;
+        moving.PosY = safeY;
+
+        if (_snappedX && guideX.HasValue) ShowVerticalGuide(guideX.Value, guideY1, guideY2);
         else VerticalGuideLine.Visibility = Visibility.Collapsed;
 
-        if (guideY.HasValue) ShowHorizontalGuide(guideY.Value, guideX1, guideX2);
+        if (_snappedY && guideY.HasValue) ShowHorizontalGuide(guideY.Value, guideX1, guideX2);
         else HorizontalGuideLine.Visibility = Visibility.Collapsed;
     }
 
-    private void ApplyResizeSmartSnap(NoteBlockViewModel resizing, double rawW, double? rawH)
+    private void ApplyResizeSmartSnapWithCollision(NoteBlockViewModel resizing, double rawW, double? rawH)
     {
+        if (EditorVm == null) return;
+        double gap = NoteEditorViewModel.MinBlockGap;
+        double currentH = GetActualBlockHeight(resizing);
         double bestW = Math.Clamp(rawW, NoteBlockViewModel.MinBlockWidth, NoteBlockViewModel.MaxBlockWidth);
         double? guideX = null;
-        double guideY1 = resizing.PosY, guideY2 = resizing.PosY + (rawH ?? resizing.EstimateHeight());
+        double guideY1 = resizing.PosY, guideY2 = resizing.PosY + (rawH ?? currentH);
 
         double? bestH = rawH.HasValue ? Math.Clamp(rawH.Value, NoteBlockViewModel.MinBlockHeight, NoteBlockViewModel.MaxBlockHeight) : null;
         double? guideY = null;
         double guideX1 = resizing.PosX, guideX2 = resizing.PosX + bestW;
 
-        if (EditorVm != null)
+        double bestDx = SnapThreshold + 1;
+        double bestDy = SnapThreshold + 1;
+
+        foreach (var other in EditorVm.Blocks)
         {
-            double bestDx = SnapThreshold + 1;
-            double bestDy = SnapThreshold + 1;
+            if (ReferenceEquals(other, resizing)) continue;
+            double ox = other.PosX;
+            double oy = other.PosY;
+            double ow = other.BlockWidth;
+            double oh = GetActualBlockHeight(other);
 
-            foreach (var other in EditorVm.Blocks)
+            double candidateRight = resizing.PosX + bestW;
+            foreach (var targetRight in new[] { ox + ow, ox - gap })
             {
-                if (ReferenceEquals(other, resizing)) continue;
-                double ox = other.PosX;
-                double oy = other.PosY;
-                double ow = other.BlockWidth;
-                double oh = other.EstimateHeight();
-
-                // Align right edge to other's right edge or left edge
-                double candidateRight = resizing.PosX + bestW;
-                foreach (var targetRight in new[] { ox + ow, ox - 16 })
+                double d = Math.Abs(candidateRight - targetRight);
+                if (d <= SnapThreshold && d < bestDx)
                 {
-                    double d = Math.Abs(candidateRight - targetRight);
-                    if (d <= SnapThreshold && d < bestDx)
+                    var snappedW = targetRight - resizing.PosX;
+                    if (snappedW >= NoteBlockViewModel.MinBlockWidth && snappedW <= NoteBlockViewModel.MaxBlockWidth)
                     {
-                        var snappedW = targetRight - resizing.PosX;
-                        if (snappedW >= NoteBlockViewModel.MinBlockWidth && snappedW <= NoteBlockViewModel.MaxBlockWidth)
-                        {
-                            bestDx = d;
-                            bestW = snappedW;
-                            guideX = targetRight;
-                            guideY1 = Math.Min(resizing.PosY, oy);
-                            guideY2 = Math.Max(resizing.PosY + (bestH ?? resizing.EstimateHeight()), oy + oh);
-                        }
+                        bestDx = d;
+                        bestW = snappedW;
+                        guideX = targetRight;
+                        guideY1 = Math.Min(resizing.PosY, oy);
+                        guideY2 = Math.Max(resizing.PosY + (bestH ?? currentH), oy + oh);
                     }
                 }
+            }
 
-                if (bestH.HasValue)
+            if (bestH.HasValue)
+            {
+                double candidateBottom = resizing.PosY + bestH.Value;
+                foreach (var targetBottom in new[] { oy + oh, oy - gap })
                 {
-                    double candidateBottom = resizing.PosY + bestH.Value;
-                    foreach (var targetBottom in new[] { oy + oh, oy - 16 })
+                    double d = Math.Abs(candidateBottom - targetBottom);
+                    if (d <= SnapThreshold && d < bestDy)
                     {
-                        double d = Math.Abs(candidateBottom - targetBottom);
-                        if (d <= SnapThreshold && d < bestDy)
+                        var snappedH = targetBottom - resizing.PosY;
+                        if (snappedH >= NoteBlockViewModel.MinBlockHeight && snappedH <= NoteBlockViewModel.MaxBlockHeight)
                         {
-                            var snappedH = targetBottom - resizing.PosY;
-                            if (snappedH >= NoteBlockViewModel.MinBlockHeight && snappedH <= NoteBlockViewModel.MaxBlockHeight)
-                            {
-                                bestDy = d;
-                                bestH = snappedH;
-                                guideY = targetBottom;
-                                guideX1 = Math.Min(resizing.PosX, ox);
-                                guideX2 = Math.Max(resizing.PosX + bestW, ox + ow);
-                            }
+                            bestDy = d;
+                            bestH = snappedH;
+                            guideY = targetBottom;
+                            guideX1 = Math.Min(resizing.PosX, ox);
+                            guideX2 = Math.Max(resizing.PosX + bestW, ox + ow);
                         }
                     }
                 }
             }
         }
 
-        resizing.BlockWidth = bestW;
-        if (bestH.HasValue) resizing.BlockHeight = bestH.Value;
+        // Enforce strict ZERO-OVERLAP while resizing
+        var (safeW, safeH) = EditorVm.ClampNonOverlappingResize(resizing, bestW, bestH ?? currentH, GetActualBlockHeight);
+        resizing.BlockWidth = safeW;
+        if (bestH.HasValue) resizing.BlockHeight = safeH;
 
-        if (guideX.HasValue) ShowVerticalGuide(guideX.Value, guideY1, guideY2);
+        if (guideX.HasValue && Math.Abs(safeW - bestW) < 1.0) ShowVerticalGuide(guideX.Value, guideY1, guideY2);
         else VerticalGuideLine.Visibility = Visibility.Collapsed;
 
-        if (guideY.HasValue) ShowHorizontalGuide(guideY.Value, guideX1, guideX2);
+        if (guideY.HasValue && bestH.HasValue && Math.Abs(safeH - bestH.Value) < 1.0) ShowHorizontalGuide(guideY.Value, guideX1, guideX2);
         else HorizontalGuideLine.Visibility = Visibility.Collapsed;
     }
 
@@ -301,8 +316,9 @@ public partial class NoteEditorView : System.Windows.Controls.UserControl
         if (sender is FrameworkElement fe && fe.DataContext is NoteBlockViewModel block)
         {
             EditorVm?.BringBlockToFront(block);
-            _rawDragX = block.PosX;
-            _rawDragY = block.PosY;
+            _dragStartMouse = Mouse.GetPosition(CanvasSurfaceGrid);
+            _dragStartX = block.PosX;
+            _dragStartY = block.PosY;
             _snappedX = false;
             _snappedY = false;
             ShowDragGrid(true);
@@ -313,23 +329,25 @@ public partial class NoteEditorView : System.Windows.Controls.UserControl
     {
         if (sender is FrameworkElement fe && fe.DataContext is NoteBlockViewModel block)
         {
-            _rawDragX = Math.Max(4, _rawDragX + e.HorizontalChange);
-            _rawDragY = Math.Max(4, _rawDragY + e.VerticalChange);
-            double h = block.BlockHeight > 0 ? block.BlockHeight : FindCardActualHeight(fe);
-            ApplyMoveSmartSnap(block, _rawDragX, _rawDragY, h);
+            var cur = Mouse.GetPosition(CanvasSurfaceGrid);
+            double rawX = Math.Max(4, _dragStartX + (cur.X - _dragStartMouse.X));
+            double rawY = Math.Max(4, _dragStartY + (cur.Y - _dragStartMouse.Y));
+            ApplyMoveSmartSnapWithCollision(block, rawX, rawY);
         }
     }
 
     private void BlockMoveThumb_DragCompleted(object sender, DragCompletedEventArgs e)
     {
-        if (sender is FrameworkElement fe && fe.DataContext is NoteBlockViewModel block)
+        if (sender is FrameworkElement fe && fe.DataContext is NoteBlockViewModel block && EditorVm != null)
         {
-            if (!_snappedX)
-                block.PosX = Math.Max(4, Math.Round(block.PosX / 8.0) * 8.0);
-            if (!_snappedY)
-                block.PosY = Math.Max(4, Math.Round(block.PosY / 8.0) * 8.0);
+            double targetX = _snappedX ? block.PosX : Math.Max(4, Math.Round(block.PosX / 4.0) * 4.0);
+            double targetY = _snappedY ? block.PosY : Math.Max(4, Math.Round(block.PosY / 4.0) * 4.0);
+            var (safeX, safeY) = EditorVm.FindNonOverlappingMovePosition(block, targetX, targetY, GetActualBlockHeight);
+            block.PosX = safeX;
+            block.PosY = safeY;
+            EditorVm.EnsureBlockNotOverlapping(block, GetActualBlockHeight);
             ShowDragGrid(false);
-            EditorVm?.CommitBlockLayoutChange();
+            EditorVm.CommitBlockLayoutChange();
         }
     }
 
@@ -338,8 +356,9 @@ public partial class NoteEditorView : System.Windows.Controls.UserControl
         if (sender is FrameworkElement fe && fe.DataContext is NoteBlockViewModel block)
         {
             EditorVm?.BringBlockToFront(block);
-            _rawResizeW = block.BlockWidth;
-            _rawResizeH = block.BlockHeight > 0 ? block.BlockHeight : FindCardActualHeight(fe);
+            _dragStartMouse = Mouse.GetPosition(CanvasSurfaceGrid);
+            _dragStartW = block.BlockWidth;
+            _dragStartH = GetActualBlockHeight(block);
             ShowDragGrid(true);
         }
     }
@@ -348,8 +367,9 @@ public partial class NoteEditorView : System.Windows.Controls.UserControl
     {
         if (sender is FrameworkElement fe && fe.DataContext is NoteBlockViewModel block)
         {
-            _rawResizeW = Math.Clamp(_rawResizeW + e.HorizontalChange, NoteBlockViewModel.MinBlockWidth, NoteBlockViewModel.MaxBlockWidth);
-            ApplyResizeSmartSnap(block, _rawResizeW, null);
+            var cur = Mouse.GetPosition(CanvasSurfaceGrid);
+            double rawW = Math.Clamp(_dragStartW + (cur.X - _dragStartMouse.X), NoteBlockViewModel.MinBlockWidth, NoteBlockViewModel.MaxBlockWidth);
+            ApplyResizeSmartSnapWithCollision(block, rawW, null);
         }
     }
 
@@ -357,8 +377,9 @@ public partial class NoteEditorView : System.Windows.Controls.UserControl
     {
         if (sender is FrameworkElement fe && fe.DataContext is NoteBlockViewModel block)
         {
-            _rawResizeH = Math.Clamp(_rawResizeH + e.VerticalChange, NoteBlockViewModel.MinBlockHeight, NoteBlockViewModel.MaxBlockHeight);
-            ApplyResizeSmartSnap(block, block.BlockWidth, _rawResizeH);
+            var cur = Mouse.GetPosition(CanvasSurfaceGrid);
+            double rawH = Math.Clamp(_dragStartH + (cur.Y - _dragStartMouse.Y), NoteBlockViewModel.MinBlockHeight, NoteBlockViewModel.MaxBlockHeight);
+            ApplyResizeSmartSnapWithCollision(block, block.BlockWidth, rawH);
         }
     }
 
@@ -366,9 +387,10 @@ public partial class NoteEditorView : System.Windows.Controls.UserControl
     {
         if (sender is FrameworkElement fe && fe.DataContext is NoteBlockViewModel block)
         {
-            _rawResizeW = Math.Clamp(_rawResizeW + e.HorizontalChange, NoteBlockViewModel.MinBlockWidth, NoteBlockViewModel.MaxBlockWidth);
-            _rawResizeH = Math.Clamp(_rawResizeH + e.VerticalChange, NoteBlockViewModel.MinBlockHeight, NoteBlockViewModel.MaxBlockHeight);
-            ApplyResizeSmartSnap(block, _rawResizeW, _rawResizeH);
+            var cur = Mouse.GetPosition(CanvasSurfaceGrid);
+            double rawW = Math.Clamp(_dragStartW + (cur.X - _dragStartMouse.X), NoteBlockViewModel.MinBlockWidth, NoteBlockViewModel.MaxBlockWidth);
+            double rawH = Math.Clamp(_dragStartH + (cur.Y - _dragStartMouse.Y), NoteBlockViewModel.MinBlockHeight, NoteBlockViewModel.MaxBlockHeight);
+            ApplyResizeSmartSnapWithCollision(block, rawW, rawH);
         }
     }
 
@@ -380,23 +402,12 @@ public partial class NoteEditorView : System.Windows.Controls.UserControl
 
     private void BlockResizeResetHeight_DoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (sender is FrameworkElement fe && fe.DataContext is NoteBlockViewModel block)
+        if (sender is FrameworkElement fe && fe.DataContext is NoteBlockViewModel block && EditorVm != null)
         {
             block.BlockHeight = 0; // Back to Auto height
-            EditorVm?.CommitBlockLayoutChange();
+            EditorVm.EnsureBlockNotOverlapping(block, GetActualBlockHeight);
+            EditorVm.CommitBlockLayoutChange();
             e.Handled = true;
         }
-    }
-
-    private static double FindCardActualHeight(DependencyObject child)
-    {
-        var current = VisualTreeHelper.GetParent(child);
-        while (current != null)
-        {
-            if (current is Grid g && g.DataContext is NoteBlockViewModel && g.ActualHeight > 50)
-                return g.ActualHeight;
-            current = VisualTreeHelper.GetParent(current);
-        }
-        return 160;
     }
 }

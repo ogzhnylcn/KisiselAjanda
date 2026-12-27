@@ -1,325 +1,444 @@
 <UserControl x:Class="KisiselAjanda.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             Background="{DynamicResource BgContentBrush}"
+             Background="Transparent"
              FontFamily="{StaticResource UiFont}">
 
     <UserControl.Resources>
-        <Style x:Key="SegmentToggleButtonStyle" TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
-            <Setter Property="Padding" Value="14,7" />
+        <Style x:Key="SettingsTopTabButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
             <Setter Property="FontSize" Value="12.5" />
             <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Padding" Value="14,7" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgHoverBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="26,22,26,32" MaxWidth="920">
-            <!-- B1 subtitle removed -->
-            <TextBlock Text="Ayarlar" FontSize="24" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,18" />
+        <StackPanel Margin="26,22,26,32" MaxWidth="1120">
 
-            <!-- Appearance: Theme Mode (Dark/Light) & Sidebar Side (Left/Right) -->
-            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
-                <StackPanel>
-                    <TextBlock Text="Görünüm" FontSize="15.5" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,14" />
+            <!-- Header + Top Pill Section Tabs -->
+            <DockPanel Margin="0,0,0,20">
+                <Border DockPanel.Dock="Right" Background="{DynamicResource BgSidebarBrush}"
+                        BorderBrush="{DynamicResource BorderCardBrush}" BorderThickness="1"
+                        CornerRadius="9" Padding="4" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Genel" Command="{Binding SetGeneralTabCommand}" Margin="0,0,3,0">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource SettingsTopTabButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsGeneralTab}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource AccentAmberBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentBrush}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
 
-                    <!-- Theme Mode Row -->
-                    <DockPanel Margin="0,0,0,12">
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <Button Command="{Binding SetDarkThemeCommand}" Margin="0,0,8,0">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
-                                        <Setter Property="Padding" Value="14,7" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsDarkTheme}" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource AccentAmberBrush}" />
-                                                <Setter Property="Foreground" Value="{DynamicResource TextOnAccentBrush}" />
-                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentAmberBrush}" />
-                                                <Setter Property="FontWeight" Value="SemiBold" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                                <StackPanel Orientation="Horizontal">
-                                    <Path Data="{Binding Source='moon', Converter={StaticResource IconKeyToGeometry}}"
-                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                          StrokeThickness="1.8" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" />
-                                    <TextBlock Text="Koyu" />
-                                </StackPanel>
-                            </Button>
+                        <Button Content="Ses &amp; Yedek" Command="{Binding SetVoiceBackupTabCommand}" Margin="0,0,3,0">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource SettingsTopTabButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsVoiceBackupTab}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource AccentAmberBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentBrush}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
 
-                            <Button Command="{Binding SetLightThemeCommand}">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
-                                        <Setter Property="Padding" Value="14,7" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsLightTheme}" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource AccentAmberBrush}" />
-                                                <Setter Property="Foreground" Value="{DynamicResource TextOnAccentBrush}" />
-                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentAmberBrush}" />
-                                                <Setter Property="FontWeight" Value="SemiBold" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                                <StackPanel Orientation="Horizontal">
-                                    <Path Data="{Binding Source='sun', Converter={StaticResource IconKeyToGeometry}}"
-                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                                          StrokeThickness="1.8" Width="13" Height="13" Stretch="Uniform" Margin="0,0,7,0" />
-                                    <TextBlock Text="Açık" />
-                                </StackPanel>
-                            </Button>
-                        </StackPanel>
-
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Tema (Kömür &amp; Kâğıt)" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13.5" FontWeight="Medium" />
-                        </StackPanel>
-                    </DockPanel>
-
-                    <Separator Margin="0,0,0,12" />
-
-                    <!-- Sidebar Position Row -->
-                    <DockPanel>
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <Button Content="Sol" Command="{Binding SetSidebarLeftCommand}" Margin="0,0,8,0">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
-                                        <Setter Property="Padding" Value="18,7" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsSidebarLeft}" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource AccentAmberBrush}" />
-                                                <Setter Property="Foreground" Value="{DynamicResource TextOnAccentBrush}" />
-                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentAmberBrush}" />
-                                                <Setter Property="FontWeight" Value="SemiBold" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
-
-                            <Button Content="Sağ" Command="{Binding SetSidebarRightCommand}">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
-                                        <Setter Property="Padding" Value="18,7" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsSidebarRight}" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource AccentAmberBrush}" />
-                                                <Setter Property="Foreground" Value="{DynamicResource TextOnAccentBrush}" />
-                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentAmberBrush}" />
-                                                <Setter Property="FontWeight" Value="SemiBold" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
-                        </StackPanel>
-
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Yan Panel Konumu" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13.5" FontWeight="Medium" />
-                        </StackPanel>
-                    </DockPanel>
-                </StackPanel>
-            </Border>
-
-            <!-- Offline Voice Dictation (Whisper) -->
-            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
-                <StackPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                        <Path Data="{Binding Source='mic', Converter={StaticResource IconKeyToGeometry}}"
-                              Stroke="{DynamicResource AccentAmberBrush}" StrokeThickness="1.8"
-                              Width="17" Height="17" Stretch="Uniform" Margin="0,0,8,0" VerticalAlignment="Center" />
-                        <TextBlock Text="Sesli Not Alma (Yerel Whisper)" FontSize="15.5" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
-                    </StackPanel>
-
-                    <DockPanel Margin="0,0,0,10">
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <Button Content="Hızlı — Base (~142 MB)" Command="{Binding SelectWhisperBaseCommand}" Margin="0,0,8,0">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
-                                        <Setter Property="Padding" Value="12,6" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsWhisperBase}" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource AccentAmberBrush}" />
-                                                <Setter Property="Foreground" Value="{DynamicResource TextOnAccentBrush}" />
-                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentAmberBrush}" />
-                                                <Setter Property="FontWeight" Value="SemiBold" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
-
-                            <Button Content="Yüksek Doğruluk — Small (~466 MB)" Command="{Binding SelectWhisperSmallCommand}">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
-                                        <Setter Property="Padding" Value="12,6" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsWhisperSmall}" Value="True">
-                                                <Setter Property="Background" Value="{DynamicResource AccentAmberBrush}" />
-                                                <Setter Property="Foreground" Value="{DynamicResource TextOnAccentBrush}" />
-                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentAmberBrush}" />
-                                                <Setter Property="FontWeight" Value="SemiBold" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
-                        </StackPanel>
-
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Ses Tanıma Modeli" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13.5" FontWeight="Medium" />
-                            <TextBlock Text="{Binding WhisperModelStatusText}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11.5" Margin="0,2,0,0" />
-                        </StackPanel>
-                    </DockPanel>
-
-                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                        <Button Content="Modeli Şimdi İndir" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0"
-                                Command="{Binding DownloadWhisperModelCommand}"
-                                Visibility="{Binding IsCurrentWhisperModelDownloaded, Converter={StaticResource InvBoolToVis}}" />
-                        <Button Content="İndirilen Modeli Sil" Style="{StaticResource DangerButtonStyle}"
-                                Command="{Binding DeleteWhisperModelCommand}"
-                                Visibility="{Binding IsCurrentWhisperModelDownloaded, Converter={StaticResource BoolToVis}}" />
-                    </StackPanel>
-
-                    <TextBlock Text="{Binding WhisperActionMessage}" Foreground="{DynamicResource AccentGreenBrush}" FontSize="12"
-                               Visibility="{Binding WhisperActionMessage, Converter={StaticResource StrNotEmptyToVis}}" Margin="0,8,0,0" />
-                </StackPanel>
-            </Border>
-
-            <!-- System & Notifications -->
-            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
-                <StackPanel>
-                    <TextBlock Text="Sistem Entegrasyonu ve Bildirimler" FontSize="15.5" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,12" />
-
-                    <CheckBox Content="Pencereyi kapatınca (X) sistem tepsisine küçült (arka planda çalışmaya devam et)"
-                              IsChecked="{Binding MinimizeToTrayOnClose, Mode=TwoWay}" Margin="0,0,0,10" />
-
-                    <CheckBox Content="Windows açılışında otomatik başlat"
-                              IsChecked="{Binding StartWithWindows, Mode=TwoWay}" Margin="0,0,0,10" />
-
-                    <CheckBox Content="Windows ile açıldığında sistem tepsisinde sessiz başlat"
-                              IsChecked="{Binding StartMinimizedToTray, Mode=TwoWay}" Margin="0,0,0,10" />
-
-                    <CheckBox Content="Ödeme ve proje bakım kontrolü için Windows bildirimleri gönder"
-                              IsChecked="{Binding EnableNotifications, Mode=TwoWay}" Margin="0,0,0,14" />
-
-                    <Button Content="Test Bildirimi Gönder" Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Left"
-                            Command="{Binding TestNotificationCommand}" />
-                </StackPanel>
-            </Border>
-
-            <!-- Local SQLite & Auto Backup -->
-            <Border Style="{StaticResource CardBorderStyle}" Margin="0,0,0,16">
-                <StackPanel>
-                    <TextBlock Text="Yerel Depolama ve Otomatik Yedekleme" FontSize="15.5" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,10" />
-
-                    <TextBlock Foreground="{DynamicResource TextMutedBrush}" FontSize="12" Margin="0,0,0,10" TextWrapping="Wrap">
-                        <Run Text="Veri Klasörü: " /><Run Text="{Binding DataDirectoryText, Mode=OneWay}" Foreground="{DynamicResource TextSecondaryBrush}" />
-                    </TextBlock>
-
-                    <CheckBox Content="Her gün otomatik yerel SQLite yedeği al (son 7 gün saklanır)"
-                              IsChecked="{Binding AutoLocalBackupEnabled, Mode=TwoWay}" Margin="0,0,0,12" />
-
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                        <Button Content="Şimdi Yedek Al" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0"
-                                Command="{Binding BackupNowCommand}" />
-                        <Button Content="Veri Klasörünü Aç" Style="{StaticResource SecondaryButtonStyle}"
-                                Command="{Binding OpenDataFolderCommand}" />
-                    </StackPanel>
-
-                    <ItemsControl ItemsSource="{Binding Backups}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <DockPanel Margin="0,0,0,4">
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding FormattedSize}" Foreground="{DynamicResource TextSubtleBrush}" FontSize="11.5" />
-                                    <TextBlock Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12">
-                                        <Run Text="{Binding FileName, Mode=OneWay}" />
-                                        <Run Text=" • " Foreground="{DynamicResource TextSubtleBrush}" />
-                                        <Run Text="{Binding CreatedAt, StringFormat=dd.MM.yyyy HH:mm}" Foreground="{DynamicResource TextMutedBrush}" />
-                                    </TextBlock>
-                                </DockPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </Border>
-
-            <!-- Google Drive Sync (B2 shortened!) -->
-            <Border Style="{StaticResource CardBorderStyle}">
-                <StackPanel>
-                    <DockPanel Margin="0,0,0,6">
-                        <Border DockPanel.Dock="Right" CornerRadius="10" Padding="9,3" VerticalAlignment="Center"
-                                Background="{DynamicResource AccentGreenSoftBrush}" BorderBrush="{DynamicResource BorderGreenSoftBrush}" BorderThickness="1"
-                                Visibility="{Binding IsDriveConnected, Converter={StaticResource BoolToVis}}">
-                            <TextBlock Text="✓ Bağlı" Foreground="{DynamicResource AccentGreenBrush}" FontSize="11.5" FontWeight="SemiBold" />
-                        </Border>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Path Data="{Binding Source='cloud', Converter={StaticResource IconKeyToGeometry}}"
-                                  Stroke="{DynamicResource AccentAmberBrush}" StrokeThickness="1.9" Width="18" Height="18" Stretch="Uniform" Margin="0,0,9,0" />
-                            <TextBlock Text="Google Drive Sürekli Yedekleme" FontSize="15.5" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextPrimaryBrush}" />
-                        </StackPanel>
-                    </DockPanel>
-
-                    <TextBlock Text="{Binding DriveAccountText}" Foreground="{DynamicResource AccentAmberBrush}" FontSize="12.5" FontWeight="SemiBold" Margin="0,4,0,0" />
-                    <TextBlock Text="{Binding LastSyncText}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11.5" Margin="0,2,0,8" />
-                    <TextBlock Text="Tüm verilerin Google Drive'da güvenle saklanır."
-                               Foreground="{DynamicResource TextSubtleBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,14" />
-
-                    <!-- Disconnected state -->
-                    <StackPanel Orientation="Horizontal" Visibility="{Binding IsDriveConnected, Converter={StaticResource InvBoolToVis}}">
-                        <Button Style="{StaticResource PrimaryButtonStyle}" Padding="16,9" FontSize="13"
-                                Command="{Binding ConnectDriveCommand}">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Data="{Binding Source='cloud', Converter={StaticResource IconKeyToGeometry}}"
-                                      Stroke="{DynamicResource TextOnAccentBrush}" StrokeThickness="2" Width="15" Height="15" Stretch="Uniform" Margin="0,0,8,0" />
-                                <TextBlock Text="Google Hesabı ile Bağlan" FontWeight="Bold" />
-                            </StackPanel>
+                        <Button Content="Bulut &amp; Güncelleme" Command="{Binding SetCloudUpdateTabCommand}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource SettingsTopTabButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsCloudUpdateTab}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource AccentAmberBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentBrush}" />
+                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
                         </Button>
                     </StackPanel>
+                </Border>
 
-                    <!-- Connected state -->
-                    <StackPanel Orientation="Horizontal" Visibility="{Binding IsDriveConnected, Converter={StaticResource BoolToVis}}">
-                        <Button Content="Şimdi Senkronize Et" Style="{StaticResource SuccessButtonStyle}" Margin="0,0,8,0" Padding="12,7"
-                                Command="{Binding SyncDriveNowCommand}" />
-                        <Button Content="Buluttan Geri Yükle" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" Padding="12,7"
-                                Command="{Binding RestoreFromDriveCommand}" />
-                        <Button Content="Bağlantıyı Kes" Style="{StaticResource DangerButtonStyle}" Padding="12,7"
-                                Command="{Binding DisconnectDriveCommand}" />
+                <TextBlock Text="AYARLAR" FontFamily="{StaticResource MonoFont}" FontSize="22" FontWeight="Bold"
+                           Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+            </DockPanel>
+
+            <!-- Tab Content Host with Smooth Transition -->
+            <Grid x:Name="SettingsTabHost">
+                <Grid.RenderTransform>
+                    <TranslateTransform x:Name="SettingsTabTransform" />
+                </Grid.RenderTransform>
+
+            <!-- ==================== TAB 1: GENEL (Görünüm + Sistem) ==================== -->
+            <Grid Visibility="{Binding IsGeneralTab, Converter={StaticResource BoolToVis}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left Card: Appearance (Visual Dark/Light Swatches + Sidebar Side) -->
+                <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Text="GÖRÜNÜM" FontFamily="{StaticResource MonoFont}" FontSize="11.5" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,14" />
+
+                        <TextBlock Text="Tema" Foreground="{DynamicResource TextPrimaryBrush}"
+                                   FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,10" />
+
+                        <!-- Visual Dark / Light Swatch Buttons -->
+                        <UniformGrid Columns="2" Margin="0,0,0,16">
+                            <Button Command="{Binding SetDarkThemeCommand}" Margin="0,0,8,0" Cursor="Hand">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="Bd" Background="#141413" CornerRadius="8" Padding="12,14" BorderThickness="1.5">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource BorderCardBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsDarkTheme}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentAmberBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <StackPanel HorizontalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,6">
+                                                    <Path Data="{Binding Source='moon', Converter={StaticResource IconKeyToGeometry}}"
+                                                          Stroke="#EB4D2D" StrokeThickness="1.8" Width="14" Height="14" Stretch="Uniform" Margin="0,0,6,0" />
+                                                    <TextBlock Text="Koyu" Foreground="#F2F1EC" FontWeight="SemiBold" FontSize="13" />
+                                                </StackPanel>
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                    <Border Width="14" Height="6" CornerRadius="2" Background="#1D1D1B" Margin="0,0,3,0" />
+                                                    <Border Width="14" Height="6" CornerRadius="2" Background="#2E2E2A" Margin="0,0,3,0" />
+                                                    <Border Width="14" Height="6" CornerRadius="2" Background="#EB4D2D" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+
+                            <Button Command="{Binding SetLightThemeCommand}" Cursor="Hand">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="Bd" Background="#F6F4EE" CornerRadius="8" Padding="12,14" BorderThickness="1.5">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource BorderCardBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsLightTheme}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentAmberBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <StackPanel HorizontalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,6">
+                                                    <Path Data="{Binding Source='sun', Converter={StaticResource IconKeyToGeometry}}"
+                                                          Stroke="#D93E1F" StrokeThickness="1.8" Width="14" Height="14" Stretch="Uniform" Margin="0,0,6,0" />
+                                                    <TextBlock Text="Açık" Foreground="#181816" FontWeight="SemiBold" FontSize="13" />
+                                                </StackPanel>
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                    <Border Width="14" Height="6" CornerRadius="2" Background="#ECE9E0" Margin="0,0,3,0" />
+                                                    <Border Width="14" Height="6" CornerRadius="2" Background="#CFCBC0" Margin="0,0,3,0" />
+                                                    <Border Width="14" Height="6" CornerRadius="2" Background="#D93E1F" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </UniformGrid>
+
+                        <Separator Margin="0,0,0,14" />
+
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="Sol" Command="{Binding SetSidebarLeftCommand}" Margin="0,0,8,0">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                                            <Setter Property="Padding" Value="18,7" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsSidebarLeft}" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource AccentAmberBrush}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextOnAccentBrush}" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentAmberBrush}" />
+                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+
+                                <Button Content="Sağ" Command="{Binding SetSidebarRightCommand}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                                            <Setter Property="Padding" Value="18,7" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsSidebarRight}" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource AccentAmberBrush}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextOnAccentBrush}" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource AccentAmberBrush}" />
+                                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                            </StackPanel>
+
+                            <TextBlock Text="Yan Panel Konumu" Foreground="{DynamicResource TextPrimaryBrush}"
+                                       FontSize="13.5" FontWeight="Medium" VerticalAlignment="Center" />
+                        </DockPanel>
                     </StackPanel>
+                </Border>
 
-                    <TextBlock Text="{Binding SyncMessage}" Foreground="{DynamicResource AccentGreenBrush}" FontSize="12.5"
-                               Visibility="{Binding SyncMessage, Converter={StaticResource StrNotEmptyToVis}}" Margin="0,12,0,0" TextWrapping="Wrap" />
-                </StackPanel>
-            </Border>
+                <!-- Right Card: System & Notifications -->
+                <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Text="SİSTEM &amp; BİLDİRİMLER" FontFamily="{StaticResource MonoFont}" FontSize="11.5" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,14" />
 
-            <!-- App Version & GitHub Auto-Update Card (B3 explanation removed) -->
-            <Border Style="{StaticResource CardBorderStyle}" Margin="0,16,0,0">
-                <StackPanel>
-                    <DockPanel Margin="0,0,0,12">
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding CurrentVersionText}" Foreground="{DynamicResource AccentAmberBrush}"
-                                   FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center" />
-                        <TextBlock Text="Uygulama Güncellemeleri (GitHub)" FontSize="15.5" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" />
-                    </DockPanel>
+                        <CheckBox Content="Pencereyi kapatınca (X) sistem tepsisine küçült (arka planda çalışmaya devam et)"
+                                  IsChecked="{Binding MinimizeToTrayOnClose, Mode=TwoWay}" Margin="0,0,0,12" />
 
-                    <StackPanel Orientation="Horizontal">
-                        <Button Content="Güncellemeleri Denetle" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0"
-                                Command="{Binding CheckUpdatesCommand}" />
-                        <Button Content="Yeni Sürümü İndir &amp; Kur" Style="{StaticResource SuccessButtonStyle}" Margin="0,0,8,0"
-                                Visibility="{Binding HasFoundUpdate, Converter={StaticResource BoolToVis}}"
-                                Command="{Binding InstallFoundUpdateCommand}" />
-                        <Button Content="GitHub Sürümler Sayfası" Style="{StaticResource SecondaryButtonStyle}"
-                                Command="{Binding OpenGitHubReleasesCommand}" />
+                        <CheckBox Content="Windows açılışında otomatik başlat"
+                                  IsChecked="{Binding StartWithWindows, Mode=TwoWay}" Margin="0,0,0,12" />
+
+                        <CheckBox Content="Windows ile açıldığında sistem tepsisinde sessiz başlat"
+                                  IsChecked="{Binding StartMinimizedToTray, Mode=TwoWay}" Margin="0,0,0,12" />
+
+                        <CheckBox Content="Ödeme ve proje bakım kontrolü için Windows bildirimleri gönder"
+                                  IsChecked="{Binding EnableNotifications, Mode=TwoWay}" Margin="0,0,0,16" />
+
+                        <Button Content="Test Bildirimi Gönder" Style="{StaticResource SecondaryButtonStyle}" HorizontalAlignment="Left"
+                                Command="{Binding TestNotificationCommand}" />
                     </StackPanel>
+                </Border>
+            </Grid>
 
-                    <TextBlock Text="{Binding UpdateStatusText}" Foreground="{DynamicResource AccentGreenBrush}" FontSize="12.5"
-                               Visibility="{Binding UpdateStatusText, Converter={StaticResource StrNotEmptyToVis}}" Margin="0,10,0,0" TextWrapping="Wrap" />
-                </StackPanel>
-            </Border>
+            <!-- ==================== TAB 2: SES & YEDEK ==================== -->
+            <Grid Visibility="{Binding IsVoiceBackupTab, Converter={StaticResource BoolToVis}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left Card: Offline Whisper Voice Dictation -->
+                <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                            <Path Data="{Binding Source='mic', Converter={StaticResource IconKeyToGeometry}}"
+                                  Stroke="{DynamicResource AccentAmberBrush}" StrokeThickness="1.8"
+                                  Width="15" Height="15" Stretch="Uniform" Margin="0,0,8,0" VerticalAlignment="Center" />
+                            <TextBlock Text="SESLİ NOT (YEREL WHISPER)" FontFamily="{StaticResource MonoFont}" FontSize="11.5" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                        </StackPanel>
+
+                        <TextBlock Text="Ses Tanıma Modeli" Foreground="{DynamicResource TextPrimaryBrush}"
+                                   FontSize="13.5" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <TextBlock Text="{Binding WhisperModelStatusText}" FontFamily="{StaticResource MonoFont}"
+                                   Foreground="{DynamicResource TextMutedBrush}" FontSize="11.5" Margin="0,0,0,12" />
+
+                        <StackPanel Margin="0,0,0,14">
+                            <Button Content="Hızlı — Base (~142 MB)" Command="{Binding SelectWhisperBaseCommand}"
+                                    HorizontalContentAlignment="Left" Margin="0,0,0,8">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                                        <Setter Property="Padding" Value="12,8" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsWhisperBase}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource AccentAmberSoftBrush}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentAmberBrush}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentAmberBrush}" />
+                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+
+                            <Button Content="Yüksek Doğruluk — Small (~466 MB)" Command="{Binding SelectWhisperSmallCommand}"
+                                    HorizontalContentAlignment="Left">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource SecondaryButtonStyle}">
+                                        <Setter Property="Padding" Value="12,8" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsWhisperSmall}" Value="True">
+                                                <Setter Property="Background" Value="{DynamicResource AccentAmberSoftBrush}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentAmberBrush}" />
+                                                <Setter Property="BorderBrush" Value="{DynamicResource AccentAmberBrush}" />
+                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Modeli Şimdi İndir" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0"
+                                    Command="{Binding DownloadWhisperModelCommand}"
+                                    Visibility="{Binding IsCurrentWhisperModelDownloaded, Converter={StaticResource InvBoolToVis}}" />
+                            <Button Content="İndirilen Modeli Sil" Style="{StaticResource DangerButtonStyle}"
+                                    Command="{Binding DeleteWhisperModelCommand}"
+                                    Visibility="{Binding IsCurrentWhisperModelDownloaded, Converter={StaticResource BoolToVis}}" />
+                        </StackPanel>
+
+                        <TextBlock Text="{Binding WhisperActionMessage}" Foreground="{DynamicResource AccentGreenBrush}" FontSize="12"
+                                   Visibility="{Binding WhisperActionMessage, Converter={StaticResource StrNotEmptyToVis}}" Margin="0,10,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Right Card: Local SQLite & Auto Backup -->
+                <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Text="YEREL DEPOLAMA &amp; YEDEKLEME" FontFamily="{StaticResource MonoFont}" FontSize="11.5" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,14" />
+
+                        <TextBlock Foreground="{DynamicResource TextMutedBrush}" FontSize="12" Margin="0,0,0,10" TextWrapping="Wrap">
+                            <Run Text="Veri Klasörü: " /><Run Text="{Binding DataDirectoryText, Mode=OneWay}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </TextBlock>
+
+                        <CheckBox Content="Her gün otomatik yerel SQLite yedeği al (son 7 gün saklanır)"
+                                  IsChecked="{Binding AutoLocalBackupEnabled, Mode=TwoWay}" Margin="0,0,0,14" />
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                            <Button Content="Şimdi Yedek Al" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,8,0"
+                                    Command="{Binding BackupNowCommand}" />
+                            <Button Content="Veri Klasörünü Aç" Style="{StaticResource SecondaryButtonStyle}"
+                                    Command="{Binding OpenDataFolderCommand}" />
+                        </StackPanel>
+
+                        <ItemsControl ItemsSource="{Binding Backups}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,0,0,5">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding FormattedSize}" FontFamily="{StaticResource MonoFont}"
+                                                   Foreground="{DynamicResource TextSubtleBrush}" FontSize="11" />
+                                        <TextBlock Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12">
+                                            <Run Text="{Binding FileName, Mode=OneWay}" />
+                                            <Run Text=" • " Foreground="{DynamicResource TextSubtleBrush}" />
+                                            <Run Text="{Binding CreatedAt, StringFormat=dd.MM.yyyy HH:mm}" Foreground="{DynamicResource TextMutedBrush}" />
+                                        </TextBlock>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- ==================== TAB 3: BULUT & GÜNCELLEME ==================== -->
+            <Grid Visibility="{Binding IsCloudUpdateTab, Converter={StaticResource BoolToVis}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.2*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="1*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left Card: Google Drive Sync -->
+                <Border Grid.Column="0" Style="{StaticResource CardBorderStyle}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,10">
+                            <Border DockPanel.Dock="Right" CornerRadius="10" Padding="9,3" VerticalAlignment="Center"
+                                    Background="{DynamicResource AccentGreenSoftBrush}" BorderBrush="{DynamicResource BorderGreenSoftBrush}" BorderThickness="1"
+                                    Visibility="{Binding IsDriveConnected, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Text="✓ Bağlı" Foreground="{DynamicResource AccentGreenBrush}" FontSize="11.5" FontWeight="SemiBold" />
+                            </Border>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Path Data="{Binding Source='cloud', Converter={StaticResource IconKeyToGeometry}}"
+                                      Stroke="{DynamicResource AccentAmberBrush}" StrokeThickness="1.9" Width="17" Height="17" Stretch="Uniform" Margin="0,0,8,0" />
+                                <TextBlock Text="GOOGLE DRIVE YEDEKLEME" FontFamily="{StaticResource MonoFont}" FontSize="11.5" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </DockPanel>
+
+                        <TextBlock Text="{Binding DriveAccountText}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13.5" FontWeight="SemiBold" Margin="0,2,0,0" />
+                        <TextBlock Text="{Binding LastSyncText}" FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11.5" Margin="0,3,0,8" />
+                        <TextBlock Text="Tüm verilerin Google Drive'da güvenle saklanır."
+                                   Foreground="{DynamicResource TextSubtleBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,16" />
+
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsDriveConnected, Converter={StaticResource InvBoolToVis}}">
+                            <Button Style="{StaticResource PrimaryButtonStyle}" Padding="16,9" FontSize="13"
+                                    Command="{Binding ConnectDriveCommand}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="{Binding Source='cloud', Converter={StaticResource IconKeyToGeometry}}"
+                                          Stroke="{DynamicResource TextOnAccentBrush}" StrokeThickness="2" Width="15" Height="15" Stretch="Uniform" Margin="0,0,8,0" />
+                                    <TextBlock Text="Google Hesabı ile Bağlan" FontWeight="Bold" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <WrapPanel Visibility="{Binding IsDriveConnected, Converter={StaticResource BoolToVis}}">
+                            <Button Content="Şimdi Senkronize Et" Style="{StaticResource SuccessButtonStyle}" Margin="0,0,8,6" Padding="12,7"
+                                    Command="{Binding SyncDriveNowCommand}" />
+                            <Button Content="Buluttan Geri Yükle" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,6" Padding="12,7"
+                                    Command="{Binding RestoreFromDriveCommand}" />
+                            <Button Content="Bağlantıyı Kes" Style="{StaticResource DangerButtonStyle}" Margin="0,0,0,6" Padding="12,7"
+                                    Command="{Binding DisconnectDriveCommand}" />
+                        </WrapPanel>
+
+                        <TextBlock Text="{Binding SyncMessage}" Foreground="{DynamicResource AccentGreenBrush}" FontSize="12.5"
+                                   Visibility="{Binding SyncMessage, Converter={StaticResource StrNotEmptyToVis}}" Margin="0,10,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Right Card: App Updates -->
+                <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,14">
+                            <Border DockPanel.Dock="Right" Background="{DynamicResource BgBadgeBrush}" CornerRadius="6" Padding="8,3" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding CurrentVersionText}" FontFamily="{StaticResource MonoFont}"
+                                           Foreground="{DynamicResource AccentAmberBrush}" FontWeight="SemiBold" FontSize="11.5" />
+                            </Border>
+                            <TextBlock Text="GÜNCELLEMELER" FontFamily="{StaticResource MonoFont}" FontSize="11.5" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                        </DockPanel>
+
+                        <StackPanel>
+                            <Button Content="Güncellemeleri Denetle" Style="{StaticResource PrimaryButtonStyle}" Margin="0,0,0,8"
+                                    Command="{Binding CheckUpdatesCommand}" />
+                            <Button Content="Yeni Sürümü İndir &amp; Kur" Style="{StaticResource SuccessButtonStyle}" Margin="0,0,0,8"
+                                    Visibility="{Binding HasFoundUpdate, Converter={StaticResource BoolToVis}}"
+                                    Command="{Binding InstallFoundUpdateCommand}" />
+                            <Button Content="GitHub Sürümler Sayfası" Style="{StaticResource SecondaryButtonStyle}"
+                                    Command="{Binding OpenGitHubReleasesCommand}" />
+                        </StackPanel>
+
+                        <TextBlock Text="{Binding UpdateStatusText}" Foreground="{DynamicResource AccentGreenBrush}" FontSize="12"
+                                   Visibility="{Binding UpdateStatusText, Converter={StaticResource StrNotEmptyToVis}}" Margin="0,12,0,0" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+            </Grid>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

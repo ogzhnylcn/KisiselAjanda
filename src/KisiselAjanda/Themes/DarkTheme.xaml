@@ -26,12 +26,12 @@
     <FontFamily x:Key="UiFont">Segoe UI Variable, Segoe UI, Arial</FontFamily>
     <FontFamily x:Key="MonoFont">Cascadia Code, Consolas, Courier New</FontFamily>
 
-    <!-- Card Container Style -->
+    <!-- Card Container Style (Balanced 9-10px CornerRadius) -->
     <Style x:Key="CardBorderStyle" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource BgCardBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BorderCardBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="CornerRadius" Value="9" />
         <Setter Property="Padding" Value="16" />
     </Style>
 
@@ -40,7 +40,7 @@
         <Setter Property="Background" Value="{DynamicResource BgCardBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BorderCardBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="CornerRadius" Value="9" />
         <Setter Property="Padding" Value="14,10" />
     </Style>
 

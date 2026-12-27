@@ -23,16 +23,66 @@
                 </GeometryDrawing>
             </DrawingBrush.Drawing>
         </DrawingBrush>
+
+        <!-- Pill Button inside Floating Bottom Capsule Dock -->
+        <Style x:Key="FloatingDockButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource BgCardInnerBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="15" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgHoverBrush}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="FloatingDockPrimaryButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource AccentAmberBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextOnAccentBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="13,6" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="15" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentAmberHoverBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Clean Minimal Header + Single 'Düzenle' Button -->
+        <!-- Clean Minimal Swiss Header + Single 'Düzenle' Button -->
         <Border Grid.Row="0" Background="{DynamicResource BgHeaderBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
                 BorderThickness="0,0,0,1" Padding="24,14">
             <DockPanel>
@@ -49,16 +99,18 @@
                 </Button>
 
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0">
-                    <Border Width="38" Height="38" CornerRadius="9" Background="{DynamicResource BgCardBrush}"
-                            BorderBrush="{DynamicResource BorderCardBrush}" BorderThickness="1"
-                            Margin="0,0,12,0" VerticalAlignment="Center">
+                    <!-- Matching Tinted Icon Badge -->
+                    <Border Width="38" Height="38" CornerRadius="9"
+                            Background="{Binding ColorHex, Converter={StaticResource HexToBrush}, ConverterParameter=0.16}"
+                            BorderBrush="{Binding ColorHex, Converter={StaticResource HexToBrush}, ConverterParameter=0.40}"
+                            BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center">
                         <Path Data="{Binding IconKey, Converter={StaticResource IconKeyToGeometry}}"
                               Stroke="{Binding ColorHex, Converter={StaticResource HexToBrush}}"
                               StrokeThickness="1.9" Width="19" Height="19" Stretch="Uniform" />
                     </Border>
 
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Title}" FontSize="21" FontWeight="Bold"
+                        <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="Bold"
                                    Foreground="{DynamicResource TextPrimaryBrush}"
                                    TextTrimming="CharacterEllipsis"
                                    TextDecorations="{Binding IsTaskCompleted, Converter={StaticResource BoolToStrike}}" />
@@ -114,13 +166,13 @@
         <ScrollViewer x:Name="CanvasScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                       Background="{DynamicResource BgContentBrush}" SizeChanged="CanvasScrollViewer_SizeChanged"
                       AllowDrop="True" DragOver="CanvasScrollViewer_DragOver" Drop="CanvasScrollViewer_Drop">
-            <Grid Width="{Binding CanvasWidth}" Height="{Binding CanvasHeight}" HorizontalAlignment="Left" VerticalAlignment="Top">
+            <Grid x:Name="CanvasSurfaceGrid" Width="{Binding CanvasWidth}" Height="{Binding CanvasHeight}" HorizontalAlignment="Left" VerticalAlignment="Top">
                 <!-- Smart Grid Background (Hidden by default; softly fades in ONLY while dragging/resizing) -->
                 <Border x:Name="DragGridLayer" Background="{StaticResource SmartDragGridBrush}"
                         Opacity="0" IsHitTestVisible="False" />
 
                 <!-- Blocks Canvas -->
-                <ItemsControl ItemsSource="{Binding Blocks}" HorizontalAlignment="Left" VerticalAlignment="Top">
+                <ItemsControl x:Name="BlocksItemsControl" ItemsSource="{Binding Blocks}" HorizontalAlignment="Left" VerticalAlignment="Top">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <Canvas Width="{Binding CanvasWidth}" Height="{Binding CanvasHeight}"
@@ -415,28 +467,31 @@
             </Grid>
         </ScrollViewer>
 
-        <!-- Bottom Block Insertion Bar (Clean — C1 explanation removed) -->
-        <Border Grid.Row="2" Background="{DynamicResource BgHeaderBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
-                BorderThickness="0,1,0,0" Padding="20,9">
-            <DockPanel>
-                <Button DockPanel.Dock="Right" Content="Düzenli Diz" Style="{StaticResource SecondaryButtonStyle}"
-                        Padding="10,5" FontSize="12" VerticalAlignment="Center"
+        <!-- Floating Bottom-Center Capsule Dock (Arc / Freeform Style) -->
+        <Border Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,18"
+                Background="{DynamicResource BgCardBrush}" BorderBrush="{DynamicResource BorderStrongBrush}"
+                BorderThickness="1" CornerRadius="22" Padding="8,6">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="22" ShadowDepth="6" Color="#000000" Opacity="0.34" />
+            </Border.Effect>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="+ Metin" Style="{StaticResource FloatingDockButtonStyle}" Margin="0,0,6,0"
+                        Command="{Binding AddTextBlockCommand}" />
+                <Button Content="+ Görev" Style="{StaticResource FloatingDockButtonStyle}" Margin="0,0,6,0"
+                        Command="{Binding AddChecklistBlockCommand}" />
+                <Button Content="+ Kod" Style="{StaticResource FloatingDockButtonStyle}" Margin="0,0,6,0"
+                        Command="{Binding AddCodeBlockCommand}" />
+                <Button Content="+ Görsel" Style="{StaticResource FloatingDockButtonStyle}" Margin="0,0,6,0"
+                        Command="{Binding AddImageFileCommand}" />
+                <Button Content="+ PDF" Style="{StaticResource FloatingDockButtonStyle}" Margin="0,0,6,0"
+                        Command="{Binding AddPdfFileCommand}" />
+
+                <Border Width="1" Height="18" Background="{DynamicResource BorderCardBrush}" Margin="4,0,10,0" VerticalAlignment="Center" />
+
+                <Button Content="Düzenli Diz" Style="{StaticResource FloatingDockPrimaryButtonStyle}"
                         Command="{Binding AutoArrangeBlocksCommand}"
                         ToolTip="Tüm blokları alt alta düzenli hizala" />
-
-                <StackPanel Orientation="Horizontal">
-                    <Button Content="+ Metin" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" Padding="10,5" FontSize="12"
-                            Command="{Binding AddTextBlockCommand}" />
-                    <Button Content="+ Yapılacaklar" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" Padding="10,5" FontSize="12"
-                            Command="{Binding AddChecklistBlockCommand}" />
-                    <Button Content="+ Kod Bloğu" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" Padding="10,5" FontSize="12"
-                            Command="{Binding AddCodeBlockCommand}" />
-                    <Button Content="+ Görsel Ekle" Style="{StaticResource SecondaryButtonStyle}" Margin="0,0,8,0" Padding="10,5" FontSize="12"
-                            Command="{Binding AddImageFileCommand}" />
-                    <Button Content="+ PDF Ekle" Style="{StaticResource SecondaryButtonStyle}" Padding="10,5" FontSize="12"
-                            Command="{Binding AddPdfFileCommand}" />
-                </StackPanel>
-            </DockPanel>
+            </StackPanel>
         </Border>
     </Grid>
 </UserControl>

@@ -17,18 +17,18 @@ public static class IconCatalog
 
     public static readonly IReadOnlyList<string> ColorPalette = new[]
     {
-        "#D97757", // Terracotta (Kömür & Kâğıt)
-        "#E2A478", // Copper
+        "#EB4D2D", // Signal Red-Orange (İsviçre Stüdyo)
+        "#DF9F49", // Warm Ochre
         "#5BB98B", // Sage Green
         "#2DD4BF", // Teal
-        "#6FA8DC", // Steel Blue
+        "#7CA6D1", // Steel Blue
         "#818CF8", // Indigo
         "#B08CE2", // Soft Violet
         "#D985A8", // Dusty Rose
-        "#E06C75", // Soft Red
-        "#F59E0B", // Amber
-        "#95948E", // Warm Gray
-        "#6E6D68"  // Charcoal Gray
+        "#C96A55", // Terracotta
+        "#929087", // Concrete Gray
+        "#6E6C64", // Charcoal Gray
+        "#D93E1F"  // Deep Signal Red
     };
 
     public static readonly IReadOnlyList<IconDefinition> All = new List<IconDefinition>

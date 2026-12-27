@@ -194,7 +194,7 @@ public class MainViewModel : ObservableObject
             Kind = TabKind.Dashboard,
             Title = "Dashboard",
             IconKey = "home",
-            ColorHex = "#D97757",
+            ColorHex = "#EB4D2D",
             IsPinnedTab = true,
             Content = DashboardVm
         };

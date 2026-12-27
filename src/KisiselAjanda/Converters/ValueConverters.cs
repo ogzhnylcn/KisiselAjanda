@@ -23,14 +23,24 @@ public class HexToBrushConverter : IValueConverter
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         var hex = value as string;
-        if (string.IsNullOrWhiteSpace(hex)) hex = "#94A3B8";
-        if (Cache.TryGetValue(hex, out var cached)) return cached;
+        if (string.IsNullOrWhiteSpace(hex)) hex = "#8F8D84";
+
+        double opacity = 1.0;
+        if (parameter is string ps && double.TryParse(ps, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed))
+            opacity = Math.Clamp(parsed, 0.0, 1.0);
+
+        var cacheKey = opacity < 0.999 ? $"{hex}@{opacity:F2}" : hex;
+        if (Cache.TryGetValue(cacheKey, out var cached)) return cached;
 
         try
         {
-            var brush = new SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex));
+            var col = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex);
+            if (opacity < 0.999)
+                col = System.Windows.Media.Color.FromArgb((byte)Math.Round(col.A * opacity), col.R, col.G, col.B);
+
+            var brush = new SolidColorBrush(col);
             brush.Freeze();
-            Cache[hex] = brush;
+            Cache[cacheKey] = brush;
             return brush;
         }
         catch

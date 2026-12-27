@@ -121,25 +121,25 @@ public static class ThemeManager
         {
             return status switch
             {
-                ItemStatus.InProgress => "#B65031",
-                ItemStatus.Maintenance => "#265F92",
+                ItemStatus.InProgress => "#D93E1F",
+                ItemStatus.Maintenance => "#2B5F94",
                 ItemStatus.Idea => "#6F46A8",
-                ItemStatus.Deferred => "#A33D6B",
-                ItemStatus.Completed => "#246D4A",
-                ItemStatus.Cancelled => "#6E6D68",
-                _ => "#8C8B84"
+                ItemStatus.Deferred => "#A86E18",
+                ItemStatus.Completed => "#25704C",
+                ItemStatus.Cancelled => "#6C6A62",
+                _ => "#8A887F"
             };
         }
 
         return status switch
         {
-            ItemStatus.InProgress => "#D97757",
-            ItemStatus.Maintenance => "#6FA8DC",
+            ItemStatus.InProgress => "#EB4D2D",
+            ItemStatus.Maintenance => "#7CA6D1",
             ItemStatus.Idea => "#B08CE2",
-            ItemStatus.Deferred => "#D985A8",
+            ItemStatus.Deferred => "#DF9F49",
             ItemStatus.Completed => "#5BB98B",
-            ItemStatus.Cancelled => "#96958F",
-            _ => "#706F6A"
+            ItemStatus.Cancelled => "#929087",
+            _ => "#6E6C64"
         };
     }
 
@@ -149,25 +149,25 @@ public static class ThemeManager
         {
             return status switch
             {
-                ItemStatus.InProgress => "#F9ECE7",
-                ItemStatus.Maintenance => "#E6F0FA",
-                ItemStatus.Idea => "#F1EAF9",
-                ItemStatus.Deferred => "#FAEAF1",
-                ItemStatus.Completed => "#E7F4EC",
-                ItemStatus.Cancelled => "#EEEDE8",
-                _ => "#EEEDE8"
+                ItemStatus.InProgress => "#FAE6E1",
+                ItemStatus.Maintenance => "#E4EEF8",
+                ItemStatus.Idea => "#F0E9F9",
+                ItemStatus.Deferred => "#F8EFE0",
+                ItemStatus.Completed => "#E2F2E9",
+                ItemStatus.Cancelled => "#EAE7DE",
+                _ => "#EAE7DE"
             };
         }
 
         return status switch
         {
-            ItemStatus.InProgress => "#33221C",
-            ItemStatus.Maintenance => "#1B2836",
-            ItemStatus.Idea => "#282035",
-            ItemStatus.Deferred => "#331E28",
-            ItemStatus.Completed => "#192E24",
-            ItemStatus.Cancelled => "#272725",
-            _ => "#272725"
+            ItemStatus.InProgress => "#331A15",
+            ItemStatus.Maintenance => "#192634",
+            ItemStatus.Idea => "#271F34",
+            ItemStatus.Deferred => "#332615",
+            ItemStatus.Completed => "#162920",
+            ItemStatus.Cancelled => "#262623",
+            _ => "#262623"
         };
     }
 
